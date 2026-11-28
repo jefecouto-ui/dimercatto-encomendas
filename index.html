@@ -107,6 +107,13 @@
   .vitrine .ramo{position:absolute;right:-18px;top:10px;width:190px;height:200px;opacity:.9}
   .vitrine .estrela{position:absolute;color:#E9D7A8;line-height:1}
   .vitrine .conteudo{position:relative}
+  /* capa com foto (Natal): celular = peru (opção B), computador = colagem (opção C) */
+  .vitrine.com-foto>picture>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;z-index:0}
+  .vitrine.com-foto::before{z-index:1;background:linear-gradient(180deg,rgba(25,4,8,.10) 0%,rgba(25,4,8,.35) 40%,rgba(45,6,14,.88) 78%,rgba(45,6,14,.95) 100%)!important}
+  .vitrine.com-foto .moldura{z-index:2}.vitrine.com-foto .conteudo{z-index:3}
+  .vitrine.com-foto .estrela,.vitrine.com-foto .ramo{display:none}
+  .vitrine.com-foto h1,.vitrine.com-foto p.txt{text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .vitrine.com-foto .script{text-shadow:0 2px 6px rgba(0,0,0,.7)}
   .vitrine .chip{display:inline-flex;align-items:center;gap:7px;background:#E9D7A8;color:#6E271E;border-radius:999px;padding:7px 12px;font-size:13.5px;font-weight:800;white-space:nowrap}
   .vitrine .script{font-family:"Great Vibes",cursive;font-size:36px;color:#E9D7A8;line-height:1;margin-top:14px}
   .vitrine h1{margin:6px 0 0;font-family:"Playfair Display",Georgia,serif;font-weight:700;font-size:38px;line-height:1.05;letter-spacing:-.4px}
@@ -1018,7 +1025,7 @@
       h += '<div class="botoes"><a class="b1" href="#cardapio" data-irpara="cardapio">Ver o cardápio</a><a class="b2" href="#" data-irpara="destaques">' + (estado.produtos.some(function(p){ return p.destaque; }) ? 'Destaques' : 'Buscar') + '</a></div>';
       h += '</section>';
     } else {
-    h += '<section class="vitrine" aria-label="Apresentação"><span class="moldura"></span><span class="moldura"></span>' + RAMO;
+    h += '<section class="vitrine com-foto" aria-label="Apresentação"><picture><source media="(min-width:960px)" srcset="img/capa-natal-computador.jpg"><img src="img/capa-natal-celular.jpg" alt="" fetchpriority="high"></picture><span class="moldura"></span><span class="moldura"></span>' + RAMO;
     h += '<span class="estrela" style="left:34px;top:40px;font-size:22px" aria-hidden="true">✦</span><span class="estrela" style="left:92px;top:84px;font-size:12px;opacity:.8" aria-hidden="true">✦</span><span class="estrela" style="left:150px;top:34px;font-size:15px;opacity:.7" aria-hidden="true">✦</span>';
     h += '<div class="conteudo">' + chipPrazo();
     h += '<div class="script">' + esc(cfg.campanha_titulo || "Encomendas Di Mercatto") + '</div>';

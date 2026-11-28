@@ -929,9 +929,9 @@
       carregarWppVendedor();
       // opção do painel: produto sem foto não aparece na loja
       if (estado.config.ocultar_sem_foto === true) estado.produtos = estado.produtos.filter(function(p){ return !!p.foto_url; });
-      // categoria com foto de capa: os produtos dela aparecem sem foto (a foto fica só na capa)
+      // categoria com foto de capa: os produtos dela aparecem sem foto (a foto fica só na capa), exceto os destaques
       var comCapa = {}; estado.categorias.forEach(function(c){ if (c.foto_url) comCapa[c.id] = 1; });
-      estado.produtos.forEach(function(p){ if (comCapa[p.categoria_id]) p.foto_url = null; });
+      estado.produtos.forEach(function(p){ if (comCapa[p.categoria_id] && !p.destaque) p.foto_url = null; }); // destaque mantém a própria foto
       // cardápio do dia: só aparece o produto de hoje
       var hojeDw = new Date().getDay();
       estado.produtos = estado.produtos.filter(function(p){ return !(p.dias_semana && p.dias_semana.length) || p.dias_semana.indexOf(hojeDw) >= 0; });

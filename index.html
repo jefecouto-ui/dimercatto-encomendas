@@ -453,13 +453,18 @@
   .barra-cat .lista{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
   .barra-cat .lista::-webkit-scrollbar{display:none}
   .barra-cat .cat-btn{min-height:42px}
-  /* todas as categorias visíveis (quebra em linhas, sem rolar para o lado) */
-  .barra-cat{flex-wrap:wrap;row-gap:8px}
-  .barra-cat .lista{display:contents}
-  @media (max-width:699px){
-    body .barra-cat{position:static;gap:6px;row-gap:6px;padding:8px 12px}
-    body .barra-cat .voltar-ini,body .barra-cat .cat-btn{min-height:36px;font-size:13.5px;padding:0 11px;border-width:1.5px}
-  }
+  /* barra de categorias com fotos redondas (estilo app de delivery) — opção B escolhida em 28/11 */
+  .barra-cat{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:10px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .barra-cat::-webkit-scrollbar{display:none}
+  .barra-cat .lista{display:flex;gap:4px;overflow:visible}
+  .barra-cat .voltar-ini,.barra-cat .cat-btn{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;width:78px;min-height:0;background:none!important;border:0!important;border-radius:0;padding:2px 0;color:#5E1120!important;font-size:12.5px;font-weight:700;line-height:1.15;text-align:center;white-space:normal;box-shadow:none!important}
+  .barra-cat .bc-foto{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #E9D7A8;box-shadow:0 2px 6px rgba(61,10,20,.18);display:grid;place-items:center;flex:none;color:#fff}
+  .barra-cat .bc-ini{background:#6B1424;color:#E9D7A8;border-color:#6B1424}
+  .barra-cat .cat-btn.ativa .bc-foto{border:3px solid #6B1424;box-shadow:0 0 0 2px #E9D7A8}
+  .barra-cat .cat-btn.ativa{color:#6B1424!important;font-weight:800}
+  .barra-cat .cat-btn.ativa .bc-nome{text-decoration:underline;text-decoration-color:#E9D7A8;text-decoration-thickness:3px;text-underline-offset:4px}
+  @media (min-width:700px){ .barra-cat .voltar-ini,.barra-cat .cat-btn{width:96px;font-size:13.5px} .barra-cat .bc-foto{width:68px;height:68px} }
+  @media (max-width:699px){ body .barra-cat{gap:2px;padding:10px 10px 8px} }
   .cab-cat{display:flex;align-items:center;gap:12px;color:#fff;border-radius:18px;padding:16px;margin:14px 0 12px}
   .cab-cat h1{margin:0;font-family:"Playfair Display",Georgia,serif;font-size:26px;line-height:1.1}
   .cab-cat span{font-size:14px;font-weight:600;opacity:.9}
@@ -583,6 +588,8 @@
   body.tema-noite .barra-cat .voltar-ini{background:var(--ouro);color:var(--tinta)}
   body.tema-noite .cat-btn{background:transparent;color:var(--ouro2);border-color:var(--ac-borda)}
   body.tema-noite .cat-btn[aria-current],body.tema-noite .cat-btn.ativa{background:var(--ouro);color:var(--tinta)}
+  body.tema-noite .barra-cat .voltar-ini,body.tema-noite .barra-cat .cat-btn,body.tema-noite .barra-cat .cat-btn.ativa{color:var(--ouro2)!important}
+  body.tema-noite .barra-cat .bc-ini{background:var(--ouro);color:var(--tinta);border-color:var(--ouro)}
   body.tema-noite .aviso-cat{background:rgba(var(--ac-rgb),.10);border-color:rgba(var(--ac-rgb),.45);color:var(--ouro2)}
   /* produtos */
   body.tema-noite .produto,body.tema-noite .lista-prod,body.tema-noite .painel,body.tema-noite .lateral,body.tema-noite .opc-linha,body.tema-noite .opcao,body.tema-noite .aviso,body.tema-noite .aviso-prazo,body.tema-noite .etapas{background:var(--card);border-color:var(--linha);color:var(--texto);box-shadow:none}
@@ -1114,8 +1121,9 @@
     }
     if (estado.sub && subs.indexOf(estado.sub) < 0) estado.sub = null;
     var vis = estado.sub ? ps.filter(function(p){ return p.subcategoria === estado.sub; }) : ps;
-    var h = '<div class="barra-cat"><button type="button" class="voltar-ini" data-abrircat="inicio" aria-label="Voltar ao início">← Início</button><div class="lista">';
-    cats.forEach(function(x){ h += '<button type="button" class="cat-btn' + (x.id === c.id ? ' ativa' : '') + '" data-abrircat="' + x.id + '"' + (x.id === c.id ? ' aria-current="true"' : '') + '>' + esc(x.nome) + '</button>'; });
+    var h = '<div class="barra-cat"><button type="button" class="voltar-ini" data-abrircat="inicio" aria-label="Voltar ao início"><span class="bc-foto bc-ini"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span class="bc-nome">Início</span></button><div class="lista">';
+    cats.forEach(function(x){ h += '<button type="button" class="cat-btn' + (x.id === c.id ? ' ativa' : '') + '" data-abrircat="' + x.id + '"' + (x.id === c.id ? ' aria-current="true"' : '') + '>' + (x.foto_url ? '<img class="bc-foto" src="' + esc(x.foto_url) + '" alt="" loading="lazy">' : '<span class="bc-foto bc-ic t' + corCat(x.id) + '">' + DM_svg(x.icone, 26) + '</span>') + '<span class="bc-nome">' + esc(x.nome) + '</span></button>'; });
+    setTimeout(function(){ var b = document.querySelector(".barra-cat"), a = b && b.querySelector(".cat-btn.ativa"); if (a && b.scrollWidth > b.clientWidth) b.scrollLeft = a.offsetLeft - (b.clientWidth - a.offsetWidth) / 2; }, 0);
     h += '</div></div>';
     h += '<div class="layout"><div class="col-produtos">';
     h += '<div class="cab-cat t' + corCat(c.id) + '">' + DM_svg(c.icone, 34) + '<div><h1>' + esc(c.nome) + '</h1><span>' + ps.length + (ps.length === 1 ? ' opção' : ' opções') + '</span></div></div>';

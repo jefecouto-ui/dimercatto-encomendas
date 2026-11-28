@@ -464,7 +464,13 @@
   .barra-cat .cat-btn.ativa{color:#6B1424!important;font-weight:800}
   .barra-cat .cat-btn.ativa .bc-nome{text-decoration:underline;text-decoration-color:#E9D7A8;text-decoration-thickness:3px;text-underline-offset:4px}
   @media (min-width:700px){ .barra-cat .voltar-ini,.barra-cat .cat-btn{width:96px;font-size:13.5px} .barra-cat .bc-foto{width:68px;height:68px} }
-  @media (max-width:699px){ body .barra-cat{gap:2px;padding:10px 10px 8px} }
+  /* celular: grade de fotos, 4 por linha, todas as categorias visíveis (escolhido em 28/11) */
+  @media (max-width:699px){
+    body .barra-cat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;gap:10px 4px;padding:12px 8px 10px;position:static}
+    body .barra-cat .lista{display:contents}
+    body .barra-cat .voltar-ini,body .barra-cat .cat-btn{width:auto;font-size:12px}
+    body .barra-cat .bc-foto{width:54px;height:54px}
+  }
   .cab-cat{display:flex;align-items:center;gap:12px;color:#fff;border-radius:18px;padding:16px;margin:14px 0 12px}
   .cab-cat h1{margin:0;font-family:"Playfair Display",Georgia,serif;font-size:26px;line-height:1.1}
   .cab-cat span{font-size:14px;font-weight:600;opacity:.9}

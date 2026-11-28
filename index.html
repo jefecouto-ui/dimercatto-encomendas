@@ -140,6 +140,13 @@
   .cat-tile svg{opacity:.95}
   .cat-tile b{font-size:15px;line-height:1.15;letter-spacing:-.2px}
   .cat-tile span{font-size:13px;font-weight:600;opacity:.9}
+  /* categoria com foto de capa */
+  .cat-tile.com-capa{height:130px;justify-content:flex-end;padding:0}
+  .cat-tile.com-capa>img.capa{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+  .cat-tile.com-capa::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(40,5,10,.9) 100%)}
+  .cat-tile.com-capa>div{position:relative;z-index:2;padding:10px 12px;color:#fff}
+  .cat-tile.com-capa b{color:#fff!important;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .cat-tile.com-capa span{color:#f3d9a4!important;opacity:1}
   .t0{background:#94392D}.t1{background:#B0703F}.t2{background:#2F5D46}.t3{background:#6E271E}
   .a0{background:radial-gradient(110% 90% at 30% 20%,#C9774F 0%,#94392D 55%,#5A2219 100%)}
   .a1{background:radial-gradient(110% 90% at 30% 20%,#F3D9B8 0%,#D9A877 55%,#9C5B3A 100%)}
@@ -902,7 +909,7 @@
     iniciarVisita();
     if (p.get("v")) { estado.vendedor = p.get("v").slice(0,60); estado.vendedorEm = Date.now(); guardar(); }
     Promise.all([
-      api("categorias?select=id,nome,icone,ordem,pedido_de,pedido_ate,layout,aviso&ativo=eq.true&order=ordem.asc,nome.asc"),
+      api("categorias?select=id,nome,icone,ordem,pedido_de,pedido_ate,layout,aviso,foto_url&ativo=eq.true&order=ordem.asc,nome.asc"),
       api("produtos?select=codigo,nome,descricao,categoria_id,unidade,preco_centavos,minimo,incremento,maximo,valor_estimado,foto_url,ordem,destaque,selo,subcategoria,esgotado,antecedencia_dias,peso_unidade_g,opcoes,dias_semana,pedido_ate,pedido_de,composicao&ativo=eq.true&order=ordem.asc,nome.asc"),
       api("configuracoes?select=chave,valor")
     ]).then(function(r){
@@ -915,6 +922,9 @@
       carregarWppVendedor();
       // opção do painel: produto sem foto não aparece na loja
       if (estado.config.ocultar_sem_foto === true) estado.produtos = estado.produtos.filter(function(p){ return !!p.foto_url; });
+      // categoria com foto de capa: os produtos dela aparecem sem foto (a foto fica só na capa)
+      var comCapa = {}; estado.categorias.forEach(function(c){ if (c.foto_url) comCapa[c.id] = 1; });
+      estado.produtos.forEach(function(p){ if (comCapa[p.categoria_id]) p.foto_url = null; });
       // cardápio do dia: só aparece o produto de hoje
       var hojeDw = new Date().getDay();
       estado.produtos = estado.produtos.filter(function(p){ return !(p.dias_semana && p.dias_semana.length) || p.dias_semana.indexOf(hojeDw) >= 0; });
@@ -1035,7 +1045,7 @@
     }
     if (!estado.produtos.length) h += '<div class="vazio">O cardápio ainda está sendo preparado. Volte em breve!</div>';
     h += '<div class="tit-sec" id="cardapio"><h2>Escolha por categoria</h2></div><div class="cat-tiles">';
-    cats.forEach(function(c){ var n = estado.produtos.filter(function(p){ return p.categoria_id === c.id; }).length; h += '<button type="button" class="cat-tile t' + corCat(c.id) + '" data-abrircat="' + c.id + '">' + DM_svg(c.icone, 30) + '<div><b>' + esc(c.nome) + '</b><br><span>' + n + (n === 1 ? ' opção' : ' opções') + ' →</span></div></button>'; });
+    cats.forEach(function(c){ var n = estado.produtos.filter(function(p){ return p.categoria_id === c.id; }).length; h += '<button type="button" class="cat-tile t' + corCat(c.id) + (c.foto_url ? ' com-capa' : '') + '" data-abrircat="' + c.id + '">' + (c.foto_url ? '<img class="capa" src="' + esc(c.foto_url) + '" alt="" loading="lazy">' : DM_svg(c.icone, 30)) + '<div><b>' + esc(c.nome) + '</b><br><span>' + n + (n === 1 ? ' opção' : ' opções') + ' →</span></div></button>'; });
     h += '</div>';
     if (false) h += '<div class="ceia-banner"><small>NÃO SABE POR ONDE COMEÇAR?</small><h3>Monte sua ceia em ' + cats.length + ' passos</h3><p>' + esc(cats.map(function(c){ return c.nome; }).join(", ")) + '.</p><button type="button" data-guia="0">Começar →</button></div>';
     if (semCat.length) { h += '<div class="tit-sec"><h2>Outros</h2></div><div class="grade-prod">'; semCat.forEach(function(p){ h += cartao(p); }); h += '</div>'; }

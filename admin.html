@@ -403,6 +403,13 @@
     </div>
     <label for="cAviso" style="margin-top:12px">Aviso para o cliente nesta categoria <span class="dica">opcional, ex.: produtos de peso variável</span></label>
     <textarea id="cAviso" rows="2" maxlength="300"></textarea>
+    <label style="margin-top:12px">Foto da capa <span class="dica">opcional; com capa, os produtos desta categoria aparecem sem foto na loja</span></label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <img id="cCapaPrev" alt="" style="width:120px;height:90px;object-fit:cover;border-radius:10px;background:#eee" hidden>
+      <label class="btn sec peq" style="margin:0;cursor:pointer">Escolher foto<input type="file" id="cCapaArq" accept="image/*" hidden></label>
+      <button type="button" class="btn sec peq" id="cCapaTirar" hidden>Tirar foto</button>
+      <span class="dica" id="cCapaMsg"></span>
+    </div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="cAtivo" checked> Visível na loja</label>
     <div id="cErro" class="msg erro" hidden></div>
     <div class="rodape">
@@ -1860,7 +1867,7 @@
     grupos.forEach(function(g){
       if (!g.itens.length && (!g.cat || b)) return;
       h += '<div class="cab-setor"><span class="icone-cat">' + DM_svg(g.cat ? g.cat.icone : "talheres", 22) + '</span>' + esc(g.cat ? g.cat.nome : "Sem categoria");
-      if (g.cat) h += (g.cat.ativo ? '' : ' <span class="tag off">oculta</span>') + (g.cat.pedido_de || g.cat.pedido_ate ? ' <span class="tag">⏰ ' + (g.cat.pedido_de ? String(g.cat.pedido_de).slice(0,5) : '') + '–' + (g.cat.pedido_ate ? String(g.cat.pedido_ate).slice(0,5) : '') + '</span>' : '') + ' <button class="btn sec peq" type="button" data-togcat="' + g.cat.id + '">' + (g.cat.ativo ? 'Tirar da loja' : 'Colocar na loja') + '</button> <button class="btn sec peq" type="button" data-editcat="' + g.cat.id + '">Editar categoria / horário</button>';
+      if (g.cat) h += (g.cat.ativo ? '' : ' <span class="tag off">oculta</span>') + (g.cat.foto_url ? ' <span class="tag" title="Tem foto de capa: os produtos aparecem sem foto na loja">📷 capa</span>' : '') + (g.cat.pedido_de || g.cat.pedido_ate ? ' <span class="tag">⏰ ' + (g.cat.pedido_de ? String(g.cat.pedido_de).slice(0,5) : '') + '–' + (g.cat.pedido_ate ? String(g.cat.pedido_ate).slice(0,5) : '') + '</span>' : '') + ' <button class="btn sec peq" type="button" data-togcat="' + g.cat.id + '">' + (g.cat.ativo ? 'Tirar da loja' : 'Colocar na loja') + '</button> <button class="btn sec peq" type="button" data-editcat="' + g.cat.id + '">Editar categoria / horário</button>';
       h += '</div>';
       if (!g.itens.length) { h += '<p class="dica">Nenhum produto nesta categoria.</p>'; return; }
       g.itens.sort(function(a, b2){ return (a.ordem || 0) - (b2.ordem || 0) || a.nome.localeCompare(b2.nome, "pt-BR"); });
@@ -2092,8 +2099,29 @@
     document.getElementById("cDe").value = c && c.pedido_de ? String(c.pedido_de).slice(0,5) : "";
     document.getElementById("cAte").value = c && c.pedido_ate ? String(c.pedido_ate).slice(0,5) : "";
     document.getElementById("cErro").hidden = true;
+    capaUrl = c && c.foto_url ? c.foto_url : null; document.getElementById("cCapaMsg").textContent = ""; mostrarCapa();
     previaIcone(); dlgC.showModal(); document.getElementById("cNome").focus();
   }
+  var capaUrl = null;
+  function mostrarCapa(){ var i = document.getElementById("cCapaPrev"); i.hidden = !capaUrl; if (capaUrl) i.src = capaUrl; document.getElementById("cCapaTirar").hidden = !capaUrl; }
+  document.getElementById("cCapaTirar").onclick = function(){ capaUrl = null; mostrarCapa(); document.getElementById("cCapaMsg").textContent = "Clique em Salvar categoria para confirmar."; };
+  document.getElementById("cCapaArq").onchange = function(){
+    var f = this.files[0], m = document.getElementById("cCapaMsg"); this.value = ""; if (!f) return;
+    if (!/^image\//.test(f.type)) { m.textContent = "Escolha um arquivo de imagem."; return; }
+    m.textContent = "Enviando foto…";
+    var caminho = "capas/cat-" + (editCat ? editCat.id : "nova") + "-" + Date.now() + ".jpg";
+    createImageBitmap(f).then(function(bmp){
+      var fator = Math.min(1, 1200 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * fator); c.height = Math.round(bmp.height * fator);
+      var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function(ok){ c.toBlob(ok, "image/jpeg", 0.82); });
+    }).then(function(jpg){ return sb.storage.from("fotos-produtos").upload(caminho, jpg, {contentType: "image/jpeg", cacheControl: "604800"}); })
+    .then(function(up){
+      if (up.error) throw up.error;
+      capaUrl = sb.storage.from("fotos-produtos").getPublicUrl(caminho).data.publicUrl; mostrarCapa();
+      m.textContent = "✓ Foto pronta. Clique em Salvar categoria.";
+    }).catch(function(e){ m.textContent = "Não foi possível enviar: " + erroTxt(e); });
+  };
   document.getElementById("cCancelar").onclick = function(){ dlgC.close(); };
   document.getElementById("formCategoria").onsubmit = function(ev){
     ev.preventDefault();
@@ -2102,7 +2130,7 @@
     if (!nome) { er.textContent = "Informe o nome."; er.hidden = false; return; }
     var dados = { nome: nome, icone: selIcone.value, ordem: parseInt(document.getElementById("cOrdem").value,10) || 0, ativo: document.getElementById("cAtivo").checked,
       pedido_de: document.getElementById("cDe").value || null, pedido_ate: document.getElementById("cAte").value || null,
-      layout: document.getElementById("cLayout").value || null, aviso: document.getElementById("cAviso").value.trim() || null };
+      layout: document.getElementById("cLayout").value || null, aviso: document.getElementById("cAviso").value.trim() || null, foto_url: capaUrl };
     if (dados.pedido_de && dados.pedido_ate && dados.pedido_de >= dados.pedido_ate) { er.textContent = "O horário inicial precisa ser antes do final."; er.hidden = false; return; }
     var q = editCat ? sb.from("categorias").update(dados).eq("id", editCat.id).select() : sb.from("categorias").insert(dados).select();
     q.then(function(r){

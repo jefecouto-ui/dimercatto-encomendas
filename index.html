@@ -498,6 +498,28 @@
   body.molduras-vinho .vitrine .botoes{justify-content:center;width:100%;max-width:440px;margin-left:auto;margin-right:auto}
   body.molduras-vinho .grade-kits .produto.kit{border-color:var(--moldura)}
   body.molduras-vinho .grade-kits .kit .arte:not(.com-foto){background:radial-gradient(110% 90% at 30% 20%,#A33447 0%,#6B1424 55%,#3D0A14 100%)!important}
+  /* Kits de Ceia no tema vinho: cartão vinho, foto cheia, textos dourados (28/11) */
+  body.molduras-vinho .grade-kits .produto.kit{background:linear-gradient(180deg,#6B1424 0%,#4A0D18 100%)!important;border:1.5px solid rgba(233,215,168,.55)!important;color:#FFEDDC;box-shadow:0 10px 26px rgba(61,10,20,.25)}
+  body.molduras-vinho .grade-kits .produto.kit.no-pedido{border-color:#E9D7A8!important;box-shadow:0 0 0 2px #E9D7A8,0 10px 26px rgba(61,10,20,.25)}
+  body.molduras-vinho .grade-kits .kit .arte.com-foto{height:210px!important;background:#3D0A14!important;border:0!important}
+  body.molduras-vinho .grade-kits .kit .arte.com-foto img{inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
+  body.molduras-vinho .grade-kits .kit .arte.com-foto::after{content:"";position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(180deg,rgba(107,20,36,0) 0%,#6B1424 100%);pointer-events:none}
+  @media (min-width:960px){ body.molduras-vinho .grade-kits .kit .arte.com-foto{height:240px!important} }
+  body.molduras-vinho .grade-kits .kit .corpo{padding:4px 16px 0}
+  body.molduras-vinho .grade-kits .kit h3{color:#fff!important;font-size:24px!important}
+  body.molduras-vinho .grade-kits .kit .preco{color:#E9D7A8!important}
+  body.molduras-vinho .grade-kits .kit .preco small{color:#F3D9C4!important;opacity:.85}
+  body.molduras-vinho .grade-kits .kit .compo-tit{color:#E9D7A8!important}
+  body.molduras-vinho .grade-kits .kit .compo{background:rgba(255,255,255,.06)!important;border:1px solid rgba(233,215,168,.28)!important;color:#FFEDDC}
+  body.molduras-vinho .grade-kits .kit .compo li{border-bottom-color:rgba(233,215,168,.22)!important}
+  body.molduras-vinho .grade-kits .kit .compo li::before{color:#E9D7A8!important}
+  body.molduras-vinho .grade-kits .kit .compo .qt{color:#E9D7A8!important}
+  body.molduras-vinho .grade-kits .kit .ctrl{padding:14px 16px 16px!important}
+  body.molduras-vinho .grade-kits .kit .qtd button{background:transparent!important;border:2px solid #E9D7A8!important;color:#E9D7A8!important}
+  body.molduras-vinho .grade-kits .kit .qtd button[data-acao=mais]{background:#E9D7A8!important;color:#5E1120!important}
+  body.molduras-vinho .grade-kits .kit .qtd .valor{color:#fff!important}
+  body.molduras-vinho .grade-kits .kit .qtd .valor small{color:#F3D9C4!important}
+  body.molduras-vinho .grade-kits .kit .qtd input.qtd-in{background:rgba(255,255,255,.08)!important;color:#fff!important;border-color:rgba(233,215,168,.45)!important}
   /* ===== Tema "Noite de Natal" (escuro, dourado) ===== */
   body.tema-noite{
     --vinho:#D9B65F; --vinho-escuro:#B8933F; --creme:#33261F; --creme-claro:#17100E;

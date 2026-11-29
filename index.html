@@ -821,9 +821,35 @@
     return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c){ var n = Math.random()*16|0; return (c === "x" ? n : (n&3|8)).toString(16); });
   }
   function salvarVisita(){ try { localStorage.setItem(CHAVE_VISITA, JSON.stringify(visita)); } catch(e){} }
+  /* origem da visita (sem dados pessoais): UTM / ?o= / site de onde veio / app (Instagram, Facebook) / link da vendedora */
+  function origemVisita(){
+    var q = new URLSearchParams(location.search), ua = navigator.userAgent || "", ref = "";
+    try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, "") : ""; } catch(e){}
+    if (ref === location.hostname) ref = "";
+    var us = (q.get("utm_source") || q.get("o") || "").toLowerCase().slice(0, 60);
+    var canal = function(t){
+      if (/^(qr|qrcode|qr_code)$/.test(t)) return "QR code";
+      if (/whats|^wa$|wa\.me/.test(t)) return "WhatsApp";
+      if (/insta|^ig$/.test(t)) return "Instagram";
+      if (/face|^fb$|fbclid/.test(t)) return "Facebook";
+      if (/google/.test(t)) return "Google";
+      if (/mercafacil|push|app/.test(t)) return "App Mercafacil";
+      return "";
+    };
+    var nav = /Instagram/.test(ua) ? "App Instagram" : /FBAN|FBAV|FB_IAB/.test(ua) ? "App Facebook" : /SamsungBrowser/.test(ua) ? "Samsung" : /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Outro";
+    var o = BALCAO ? "Telefone/balcão"
+      : us ? (canal(us) || "Campanha")
+      : ref ? (canal(ref) || "Outro site")
+      : nav === "App Instagram" ? "Instagram" : nav === "App Facebook" ? "Facebook"
+      : q.get("fbclid") ? "Facebook" : q.get("gclid") ? "Google"
+      : estado.vendedor ? "Link da vendedora" : "Direto";
+    return { origem: o, utm_source: us || null, utm_medium: (q.get("utm_medium") || "").slice(0, 60) || null, utm_campaign: (q.get("utm_campaign") || "").slice(0, 80) || null, ref_host: ref || null, navegador: nav };
+  }
   function eventoVisita(ev){
     if (!visita) return;
-    api("rpc/registrar_visita", { method:"POST", body:{ p_sessao: visita.id, p_evento: ev, p_vendedor: estado.vendedor || null, p_dispositivo: BALCAO ? "telefone" : (innerWidth < 760 ? "celular" : "computador") } }).catch(function(){});
+    var corpo = { p_sessao: visita.id, p_evento: ev, p_vendedor: estado.vendedor || null, p_dispositivo: BALCAO ? "telefone" : (innerWidth < 760 ? "celular" : "computador") };
+    if (ev === "abriu") { try { corpo.p_origem = origemVisita(); } catch(e){} }
+    api("rpc/registrar_visita", { method:"POST", body: corpo }).catch(function(){});
   }
   var CHAVE_VISITA = BALCAO ? "dm_visita_tel" : "dm_visita";
   function iniciarVisita(){

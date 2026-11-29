@@ -41,6 +41,7 @@
   .card{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:14px}
   /* Financeiro */
   .fin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+  @media (min-width:901px){ .fin-kpis{grid-template-columns:repeat(3,1fr)} }
   .fin-kpi{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:14px 16px}
   .fin-kpi .r{font-size:12.5px;color:var(--suave);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
   .fin-kpi .v{font-size:26px;font-weight:800;color:var(--texto);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -54,6 +55,13 @@
   #finVisitas .fin-barra{grid-template-columns:132px 1fr 84px} #finVisitas .fin-barra .n{text-align:right;font-weight:700}
   .vis-mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px} .vis-mini .fin-kpi{padding:12px 14px;background:#FFF9F4} .vis-mini .fin-kpi .v{font-size:24px}
   .vis-nota{font-size:12.5px;color:var(--suave);margin:10px 0 0;line-height:1.4}
+  .fin-faixa{margin-bottom:14px;display:flex;flex-direction:column;gap:14px}
+  .fin-faixa h3{font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--suave);margin:0 0 8px}
+  .ff-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .ff-chip{border:1px solid var(--borda);border-left:4px solid var(--cor,var(--vinho));border-radius:12px;padding:9px 12px;background:#FFF9F4;display:flex;flex-direction:column;gap:2px}
+  .ff-chip .ff-rot{font-size:12.5px;color:var(--suave);font-weight:600;display:flex;align-items:center;gap:6px}
+  .ff-chip .ff-rot i{width:9px;height:9px;border-radius:3px;background:var(--cor)} .ff-chip.dia .ff-rot{text-transform:capitalize}
+  .ff-chip b{font-size:20px;color:var(--texto);line-height:1.1} .ff-chip .ff-val{font-size:13px;font-weight:700;color:var(--vinho)}
   .fin-grupos{margin-bottom:14px} .fin-grupos .dica{font-weight:400}
   .fin-grupos .g-qtd{display:block;font-size:12px;color:var(--suave);font-weight:400}
   @media (max-width:600px){ .fin-grupos .g-opc{display:none} .fin-grupos .fin-tab{font-size:13.5px} .fin-grupos .fin-tab th{font-size:11.5px} }
@@ -680,17 +688,16 @@
       h += '<div class="fin-kpi"><div class="r">Cancelados</div><div class="v">' + reais(soma(canc, function(p){ return p.total_centavos; })) + '</div><div class="s">' + canc.length + ' pedido(s)</div></div>';
       if (adi) h += '<div class="fin-kpi"><div class="r">Adiantamentos recebidos</div><div class="v">' + reais(adi) + '</div><div class="s">Pix confirmados</div></div>';
       h += '</div>';
-      // por dia
-      var porDia = {}; validos.forEach(function(p){ porDia[p.data_desejada] = (porDia[p.data_desejada] || 0) + p.total_centavos; });
-      var dias = Object.keys(porDia).sort(), mxD = Math.max.apply(null, dias.map(function(d){ return porDia[d]; }).concat([1]));
-      h += '<div class="fin-2"><div class="card"><h2>Faturamento por dia de retirada</h2><div class="fin-barras">' + dias.map(function(d){
-        return '<div class="fin-barra"><span class="t">' + esc(dataBR(d)) + '</span><span class="b"><i style="width:' + Math.max(2, Math.round(porDia[d] / mxD * 100)) + '%"></i></span><span class="n">' + reais(porDia[d]) + '</span></div>';
-      }).join("") + '<div class="fin-barra fin-tot"><span class="t">Total</span><span class="b"></span><span class="n">' + reais(soma(dias, function(d){ return porDia[d]; })) + '</span></div>' + '</div></div>';
-      // por situação
-      h += '<div class="card"><h2>Por situação</h2><table class="fin-tab"><thead><tr><th>Situação</th><th class="n">Pedidos</th><th class="n">Valor</th></tr></thead><tbody>' + ST_FIN.map(function(s){
+      // por dia e por situação: faixa compacta logo abaixo dos indicadores (pedido do Jeferson, 29/11)
+      var porDia = {}, qtdDia = {}; validos.forEach(function(p){ porDia[p.data_desejada] = (porDia[p.data_desejada] || 0) + p.total_centavos; qtdDia[p.data_desejada] = (qtdDia[p.data_desejada] || 0) + 1; });
+      var dias = Object.keys(porDia).sort();
+      h += '<div class="card fin-faixa"><div class="ff-bloco"><h3>Por situação</h3><div class="ff-chips">' + ST_FIN.map(function(s){
         var l = ps.filter(function(p){ return p.status === s[0]; }); if (!l.length) return "";
-        return '<tr><td><span class="fin-st" style="background:' + s[2] + '"></span>' + s[1] + '</td><td class="n">' + l.length + '</td><td class="n">' + reais(soma(l, function(p){ return p.total_centavos; })) + '</td></tr>';
-      }).join("") + '</tbody><tfoot><tr class="fin-total"><td>Total (sem cancelados)</td><td class="n">' + validos.length + '</td><td class="n">' + reais(soma(validos, function(p){ return p.total_centavos; })) + '</td></tr></tfoot></table></div></div>';
+        return '<div class="ff-chip" style="--cor:' + s[2] + '"><span class="ff-rot"><i></i>' + s[1] + '</span><b>' + l.length + '</b><span class="ff-val">' + reais(soma(l, function(p){ return p.total_centavos; })) + '</span></div>';
+      }).join("") + '</div></div>';
+      h += '<div class="ff-bloco"><h3>Por dia de retirada</h3><div class="ff-chips">' + dias.map(function(d){
+        return '<div class="ff-chip dia"><span class="ff-rot">' + esc(dataBR(d)) + '</span><b>' + qtdDia[d] + '</b><span class="ff-val">' + reais(porDia[d]) + '</span></div>';
+      }).join("") + '</div></div></div>';
       h += rankingGrupos(validos, soma);
       // por vendedor
       var porV = {}; validos.forEach(function(p){ var v = nomeVend(p.vendedor) || "Sem vendedor (site)"; porV[v] = porV[v] || {n:0, v:0}; porV[v].n++; porV[v].v += p.total_centavos; });

@@ -51,6 +51,9 @@
   .fin-barras{display:flex;flex-direction:column;gap:7px}
   .fin-barra{display:grid;grid-template-columns:120px 1fr 110px;align-items:center;gap:10px;font-size:14px}
   .fin-barra .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #finVisitas .fin-barra{grid-template-columns:132px 1fr 84px} #finVisitas .fin-barra .n{text-align:right;font-weight:700}
+  .vis-mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px} .vis-mini .fin-kpi{padding:12px 14px;background:#FFF9F4} .vis-mini .fin-kpi .v{font-size:24px}
+  .vis-nota{font-size:12.5px;color:var(--suave);margin:10px 0 0;line-height:1.4}
   .fin-barra .b{height:16px;background:#F3E6DA;border-radius:8px;overflow:hidden}
   .fin-barra .b i{display:block;height:100%;background:var(--vinho);border-radius:8px}
   .fin-barra .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
@@ -595,8 +598,9 @@
       var pct = function(a){ return vs.length ? Math.round(a / vs.length * 100) + "%" : "—"; };
       var mx = Math.max(vs.length, 1), barra = function(rot, n, extra){ return '<div class="fin-barra"><span class="t">' + rot + '</span><span class="b"><i style="width:' + Math.max(2, Math.round(n / mx * 100)) + '%"></i></span><span class="n">' + n + (extra ? ' · ' + extra : '') + '</span></div>'; };
       box.innerHTML = vs.length ? '<div class="fin-barras">' + barra("Abriram a loja", vs.length) + barra("Montaram sacola", sac.length, pct(sac.length)) + barra("Enviaram", env.length, pct(env.length)) + '</div>' +
-        '<table class="fin-tab" style="margin-top:10px"><tbody><tr><td>Desistiram com itens na sacola</td><td class="n">' + desist.length + '</td></tr><tr><td>Só olharam (sem pôr nada)</td><td class="n">' + semItem.length + '</td></tr></tbody></table>' +
-        '<p style="font-size:12.5px;color:var(--suave);margin:8px 0 0">Desde o início da medição (12/11/2026). Desistência conta após 2 horas sem enviar.</p>'
+        '<div class="vis-mini"><div class="fin-kpi"><div class="r">Desistiram</div><div class="v">' + desist.length + '</div><div class="s">' + pct(desist.length) + ' · deixaram a sacola</div></div>' +
+        '<div class="fin-kpi"><div class="r">Só olharam</div><div class="v">' + semItem.length + '</div><div class="s">' + pct(semItem.length) + ' · não escolheram nada</div></div></div>' +
+        '<p class="vis-nota">Desde o início da medição (12/11/2026). Desistência conta após 2 horas sem enviar.</p>'
         : '<p class="vazio" style="margin:0">Nenhuma visita registrada ainda.</p>';
     });
   }

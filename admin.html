@@ -1186,7 +1186,10 @@
     h += '<div class="colunas"><div class="col-esq">';
     h += '<div class="secao">Cliente</div><div class="campos duas">';
     h += c("Nome", p.cliente_nome, "c2") + c("WhatsApp", p.cliente_whatsapp) + c("Vendedor", nomeVend(p.vendedor)) + c("Atendente", p.atendente_nome);
-    h += c("Endereço", (p.endereco || "") + (p.cep ? " — CEP " + String(p.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2") : ""), "c2") + c("Bairro", p.bairro) + c("Referência", p.referencia);
+    // endereço: o do pedido (entrega ou informado na retirada); se não houver, o do cadastro de cliente novo
+    var cadP = cadDe(p), endP = p.endereco || "", bairroP = p.bairro || "", cepP = p.cep || "";
+    if (!endP && cadP && cadP.rua) { endP = cadP.rua + (cadP.numero ? ", " + cadP.numero : "") + (cadP.complemento ? " — " + cadP.complemento : "") + (cadP.cidade ? " — " + cadP.cidade : ""); bairroP = cadP.bairro || ""; cepP = cadP.cep || ""; }
+    h += c("Endereço", endP + (cepP ? " — CEP " + String(cepP).replace(/^(\d{5})(\d{3})$/, "$1-$2") : ""), "c2") + c("Bairro", bairroP) + c("Referência", p.referencia);
     var adi = Math.min(p.adiantamento_centavos != null ? p.adiantamento_centavos : 5000, p.total_centavos || 0);
     if (p.adiantamento_centavos !== 0) h += c("Adiantamento", reais(adi) + (p.adiantamento_pago ? " — PAGO ✓" : " — PENDENTE")) + c("Restante a pagar", reais(Math.max(0, (p.total_centavos || 0) - (p.adiantamento_pago ? adi : 0))));
     h += c("Forma de pagamento", p.pagamento || "A combinar") + c("Pedido feito em", dataHora(p.criado_em));

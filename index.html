@@ -1363,14 +1363,15 @@
     for (var t = 9; t < 11; t++) { var s = 0; for (var i = 0; i < t; i++) s += +c[i] * (t + 1 - i); var r = (s * 10) % 11 % 10; if (r !== +c[t]) return false; } return true; }
   function nascISO(t){ var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ""); if (!m) return null; var dt = new Date(+m[3], +m[2] - 1, +m[1]);
     if (dt.getDate() !== +m[1] || dt.getMonth() !== +m[2] - 1) return null; var anos = (Date.now() - dt) / 31557600000; if (anos < 12 || anos > 115) return null; return m[3] + "-" + m[2] + "-" + m[1]; }
-  function cadUsaEntrega(){ return estado.dados.modalidade === "entrega" && !!document.getElementById("fCep"); }
+  function cadUsaEntrega(){ return !!document.getElementById("fCep") && (estado.dados.modalidade === "entrega" || !estado.config.entrega_ativa); } // na retirada o endereço do pedido serve para o cadastro
   function cadastroHTML(d){
     var h = '<label class="confirmo novo-cad"><input type="checkbox" id="fNovo"' + (d.novo ? ' checked' : '') + '> <span>' + (BALCAO ? 'O cliente <b>não tem cadastro</b> na Di Mercatto' : 'É minha primeira compra: <b>não tenho cadastro</b> na Di Mercatto') + '</span></label>';
     h += '<div id="blocoCad" class="bloco-cad"' + (d.novo ? '' : ' hidden') + '><p class="dica" style="margin:0 0 4px">' + (BALCAO ? 'Preencha para fazer o cadastro do cliente.' : 'Preencha para a nossa equipe fazer o seu cadastro.') + '</p>';
     h += '<label class="campo" for="fCpf">CPF' + OBR + '</label><input type="text" id="fCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" style="max-width:260px" value="' + esc(mascaraCpf(d.cpf)) + '"><div class="erro-campo" id="eCpf" hidden></div>';
     h += '<label class="campo" for="fNasc">Data de nascimento' + OBR + ' <span class="dica">dia/mês/ano</span></label><input type="text" id="fNasc" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" style="max-width:200px" value="' + esc(d.nasc) + '"><div class="erro-campo" id="eNasc" hidden></div>';
-    h += '<p class="dica" id="cadMesmoEnd" style="margin-top:10px"' + (cadUsaEntrega() ? '' : ' hidden') + '>Para o cadastro vamos usar o endereço de entrega abaixo.</p>';
-    h += '<div id="cadEnd"' + (cadUsaEntrega() ? ' hidden' : '') + '><h3 class="sub-end">Endereço para o cadastro' + OBR + '</h3>';
+    var soRet = !estado.config.entrega_ativa;
+    h += '<p class="dica" id="cadMesmoEnd" style="margin-top:10px"' + (soRet || cadUsaEntrega() ? '' : ' hidden') + '>' + (soRet ? 'Para o cadastro vamos usar o endereço que você informou acima.' : 'Para o cadastro vamos usar o endereço de entrega abaixo.') + '</p>';
+    h += '<div id="cadEnd"' + (soRet || cadUsaEntrega() ? ' hidden' : '') + '><h3 class="sub-end">Endereço para o cadastro' + OBR + '</h3>';
     h += '<label class="campo" for="fCadCep">CEP <span class="dica">O endereço se preenche sozinho</span></label><input type="text" id="fCadCep" inputmode="numeric" maxlength="9" placeholder="00000-000" style="max-width:180px" value="' + esc(mascaraCep(d.cadCep)) + '"><div class="erro-campo" id="eCadCep" hidden></div>';
     h += '<label class="campo" for="fCadRua">Rua' + OBR + '</label><input type="text" id="fCadRua" maxlength="160" value="' + esc(d.cadRua) + '"><div class="erro-campo" id="eCadRua" hidden></div>';
     h += '<div class="duas-col"><div><label class="campo" for="fCadNum">Número' + OBR + '</label><input type="text" id="fCadNum" maxlength="20" value="' + esc(d.cadNum) + '"><div class="erro-campo" id="eCadNum" hidden></div></div>';
@@ -1410,9 +1411,11 @@
 
     if (soRetirada) {
       h += '<div class="painel"><h2>Quem vai receber</h2><p class="legenda-obr"><span class="obr" aria-hidden="true">*</span> Preenchimento obrigatório</p>';
-      h += nomeH + wppH + cadastroHTML(d);
+      h += nomeH + wppH;
+      // retirada: endereço opcional (obrigatório só para quem marcar "primeira compra", porque vai para o cadastro)
+      h += '<h3 class="sub-end">Seu endereço <span class="dica">Opcional</span></h3><p class="dica" style="margin:2px 0 0">Para a ficha do seu pedido. Se for sua primeira compra, ele é obrigatório (vai para o seu cadastro).</p>' + endH.split(OBR).join('').replace('<span class="dica">O endereço se preenche sozinho</span>', '<span class="dica">Se souber, o endereço se preenche sozinho</span>');
+      h += cadastroHTML(d);
       h += '</div>';
-      d.cep = ""; d.rua = ""; d.numero = ""; d.compl = ""; d.bairro = ""; d.referencia = ""; d.endereco = "";
     } else {
       h += '<div class="painel"><h2>Quem vai receber</h2><p class="legenda-obr"><span class="obr" aria-hidden="true">*</span> Preenchimento obrigatório</p>' + nomeH + wppH + cadastroHTML(d) + '</div>';
       var mods = [{valor:"retirada", texto:"Retirar na loja", sub: cfg.retirada_endereco || "Di Mercatto"}, {valor:"entrega", texto:"Receber em casa", sub:"Entrega"}];
@@ -1596,11 +1599,15 @@
       }
     }
     if (!d.modalidade) erro("eMod",null,"Escolha se vai retirar na loja ou receber em casa.");
-    if (document.getElementById("fCep")) { // endereço só quando há entrega
-      if (soDigitos(d.cep).length !== 8) erro("eCep","fCep","Informe o CEP com 8 números.");
-      if (d.rua.length < 3) erro("eRua","fRua","Falta informar a rua.");
-      if (!d.numero) erro("eNum","fNum","Falta o número (use S/N se não houver).");
-      if (d.bairro.length < 2) erro("eBairro","fBairro","Falta informar o bairro.");
+    if (document.getElementById("fCep")) { // endereço (entrega, ou retirada quando a loja só faz retirada)
+      var cepOpc = !estado.config.entrega_ativa, endOpc = cepOpc && !(d.novo && document.getElementById("fNovo"));
+      var endVazio = !soDigitos(d.cep) && !d.rua && !d.numero && !d.bairro;
+      if (!(endOpc && endVazio)) { // na retirada só confere se o cliente começou a preencher (ou é primeira compra)
+        if (cepOpc ? (soDigitos(d.cep).length && soDigitos(d.cep).length !== 8) : soDigitos(d.cep).length !== 8) erro("eCep","fCep", cepOpc ? "O CEP tem 8 números (ou deixe em branco)." : "Informe o CEP com 8 números.");
+        if (d.rua.length < 3) erro("eRua","fRua", d.novo && cepOpc ? "Primeira compra: falta informar a rua (é para o seu cadastro)." : "Falta informar a rua.");
+        if (!d.numero) erro("eNum","fNum","Falta o número (use S/N se não houver).");
+        if (d.bairro.length < 2) erro("eBairro","fBairro","Falta informar o bairro.");
+      }
     }
     if (d.modalidade === "entrega") {
       if (freteAtivo() && soDigitos(d.cep).length === 8 && d.numero) {
@@ -1749,7 +1756,7 @@
       vendedor: estado.vendedor || null,
       visita_id: visita ? visita.id : null,
       cliente_novo: !!d.novo,
-      cadastro: d.novo ? (d.modalidade === "entrega" && d.rua
+      cadastro: d.novo ? ((d.modalidade === "entrega" || !estado.config.entrega_ativa) && d.rua
         ? { cpf: soDigitos(d.cpf), nascimento: nascISO(d.nasc), cep: soDigitos(d.cep) || null, rua: d.rua, numero: d.numero, complemento: d.compl || null, bairro: d.bairro, cidade: d.cadCidade || "Salvador" }
         : { cpf: soDigitos(d.cpf), nascimento: nascISO(d.nasc), cep: soDigitos(d.cadCep) || null, rua: d.cadRua, numero: d.cadNum, complemento: d.cadComp || null, bairro: d.cadBairro, cidade: d.cadCidade || "Salvador" }) : null,
       itens: itensCarrinho().map(function(i){ return { codigo: i.p.codigo, quantidade: i.q, opcao: i.op || null, observacao: i.obs || null }; })

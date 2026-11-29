@@ -642,8 +642,8 @@
     var ks = Object.keys(gs).sort(function(a, b){ return (gs[b].cv - gs[a].cv) || (gs[b].v - gs[a].v) || a.localeCompare(b, "pt-BR", {numeric:true}); }); // ranking pelo valor confirmado
     if (!ks.length) return "";
     var med = ["🥇","🥈","🥉"], tot = {n:0, v:0, c:0, cv:0};
-    var linha = function(rot, x, extra){ return '<tr' + (extra || '') + '><td>' + rot + '</td><td class="n">' + x.n + '</td><td class="n g-opc">' + reais(x.v) + '</td><td class="n">' + x.c + '</td><td class="n"><b>' + reais(x.cv) + '</b></td><td class="n g-opc">' + (x.n ? reais(Math.round(x.v / x.n)) : "—") + '</td></tr>'; };
-    var h = '<div class="card fin-grupos"><h2>Ranking dos grupos</h2><table class="fin-tab"><thead><tr><th>Grupo</th><th class="n">Pedidos</th><th class="n g-opc">Valor</th><th class="n">Confirm.</th><th class="n">Valor confirm.</th><th class="n g-opc">Ticket</th></tr></thead><tbody>';
+    var linha = function(rot, x, extra){ return '<tr' + (extra || '') + '><td>' + rot + '</td><td class="n">' + x.n + '</td><td class="n g-opc">' + reais(x.v) + '</td><td class="n">' + x.c + '</td><td class="n"><b>' + reais(x.cv) + '</b></td></tr>'; };
+    var h = '<div class="card fin-grupos"><h2>Ranking dos grupos</h2><table class="fin-tab"><thead><tr><th>Grupo</th><th class="n">Pedidos</th><th class="n g-opc">Valor</th><th class="n">Confirm.</th><th class="n">Valor confirm.</th></tr></thead><tbody>';
     ks.forEach(function(g, i){
       var x = gs[g]; tot.n += x.n; tot.v += x.v; tot.c += x.c; tot.cv += x.cv;
       h += linha((x.cv && med[i] ? med[i] + ' ' : '') + '<b>Grupo ' + esc(g) + '</b><span class="g-qtd">' + (vendGrupoQtd[g] || 0) + ' vendedora' + ((vendGrupoQtd[g] || 0) === 1 ? '' : 's') + '</span>', x);

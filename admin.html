@@ -54,6 +54,7 @@
   #finVisitas .fin-barra{grid-template-columns:132px 1fr 84px} #finVisitas .fin-barra .n{text-align:right;font-weight:700}
   .vis-mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px} .vis-mini .fin-kpi{padding:12px 14px;background:#FFF9F4} .vis-mini .fin-kpi .v{font-size:24px}
   .vis-nota{font-size:12.5px;color:var(--suave);margin:10px 0 0;line-height:1.4}
+  .vis-sub{font-size:14px;margin:16px 0 4px;color:var(--vinho)} .vis-orig td:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
   .fin-barra .b{height:16px;background:#F3E6DA;border-radius:8px;overflow:hidden}
   .fin-barra .b i{display:block;height:100%;background:var(--vinho);border-radius:8px}
   .fin-barra .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
@@ -572,6 +573,21 @@
     var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h + "h" + (m < 10 ? "0" : "") + m;
   }
   function mediana(a){ if (!a.length) return null; var b = a.slice().sort(function(x, y){ return x - y; }), k = Math.floor(b.length / 2); return b.length % 2 ? b[k] : Math.round((b[k - 1] + b[k]) / 2); }
+  // tabela "De onde vieram": origem registrada pela loja (a partir de 29/11 ~20h); link da vendedora aparece por nome
+  function origemHTML(vs, pedDe){
+    var nomes = {}; (vendLista || []).forEach(function(v){ nomes[v.codigo] = v.nome; });
+    var g = {};
+    vs.forEach(function(v){
+      var o = v.origem || (v.vendedor ? "Link da vendedora" : "Sem registro");
+      if (o === "Link da vendedora") o = "Link · " + (nomes[v.vendedor] || v.vendedor || "vendedora");
+      var x = g[o] || (g[o] = {n:0, s:0, c:0}); x.n++; if (v.primeiro_item_em) x.s++;
+      var p = pedDe(v); if (p && STATUS_PRODUCAO.indexOf(p.status) >= 0) x.c++;
+    });
+    var ks = Object.keys(g).sort(function(a,b){ return g[b].n - g[a].n || a.localeCompare(b); });
+    if (!ks.length) return "";
+    return '<h3 class="vis-sub">De onde vieram</h3><table class="fin-tab vis-orig"><thead><tr><th>Origem</th><th class="n">Visitas</th><th class="n">Sacola</th><th class="n">Confirm.</th></tr></thead><tbody>' +
+      ks.map(function(k){ var x = g[k]; return '<tr><td>' + esc(k) + '</td><td class="n">' + x.n + '</td><td class="n">' + x.s + '</td><td class="n"><b>' + x.c + '</b></td></tr>'; }).join("") + '</tbody></table>';
+  }
   function montarTempoFin(validos){
     var el = document.getElementById("finTempo"); if (!el) return;
     var com = validos.filter(function(p){ return p.tempo_total_s != null; });
@@ -588,7 +604,7 @@
     el.innerHTML = h;
     var INICIO_VIS = "2026-11-29"; // medição recomeçou em 29/11/2026 (pedido do Jeferson)
     var deVis = filtroFin.vDe && filtroFin.vDe > INICIO_VIS ? filtroFin.vDe : INICIO_VIS;
-    var q = sb.from("visitas").select("aberto_em,primeiro_item_em,enviado_em,vendedor,pedidos(status,excluido_em)").or("dispositivo.is.null,dispositivo.neq.telefone").order("aberto_em", {ascending:false}).limit(10000);
+    var q = sb.from("visitas").select("aberto_em,primeiro_item_em,enviado_em,vendedor,origem,pedidos(status,excluido_em)").or("dispositivo.is.null,dispositivo.neq.telefone").order("aberto_em", {ascending:false}).limit(10000);
     q = q.gte("aberto_em", deVis + "T00:00:00-03:00");
     q.then(function(r){
       var box = document.getElementById("finVisitas"); if (!box) return;
@@ -605,6 +621,7 @@
       box.innerHTML = vs.length ? '<div class="fin-barras">' + barra("Abriram a loja", vs.length) + barra("Montaram sacola", sac.length, pct(sac.length)) + barra("Confirmados", env.length, pct(env.length)) + '</div>' +
         '<div class="vis-mini"><div class="fin-kpi"><div class="r">Desistiram</div><div class="v">' + desist.length + '</div><div class="s">' + pct(desist.length) + ' · deixaram a sacola</div></div>' +
         '<div class="fin-kpi"><div class="r">Só olharam</div><div class="v">' + semItem.length + '</div><div class="s">' + pct(semItem.length) + ' · não escolheram nada</div></div></div>' +
+        origemHTML(vs, pedDe) +
         '<p class="vis-nota">Desde ' + deVis.split("-").reverse().join("/") + '. Confirmados = pedidos confirmados em diante (aguardando, cancelados e excluídos ficam fora). Desistência conta após 2 horas sem enviar.</p>'
         : '<p class="vazio" style="margin:0">Nenhuma visita registrada ainda.</p>';
     });

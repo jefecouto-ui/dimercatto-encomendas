@@ -586,21 +586,26 @@
       '</tbody><tfoot>' + linha("Todos", com).replace('<tr>', '<tr class="fin-total">') + '</tfoot></table><p style="font-size:12.5px;color:var(--suave);margin:8px 0 0">Tempo típico = metade dos clientes faz em menos tempo que isso. No site, conta de quando o cliente abriu o link até enviar. Por telefone, de quando a equipe abriu "Inserir pedido" (ou pôs o 1º item) até registrar.</p>';
     h += '</div><div class="card"><h2>Visitas na loja</h2><div id="finVisitas"><p class="vazio" style="margin:0">Carregando…</p></div></div></div>';
     el.innerHTML = h;
-    var q = sb.from("visitas").select("aberto_em,primeiro_item_em,enviado_em,vendedor").or("dispositivo.is.null,dispositivo.neq.telefone").order("aberto_em", {ascending:false}).limit(10000);
-    if (filtroFin.vDe) q = q.gte("aberto_em", filtroFin.vDe + "T00:00:00-03:00");
+    var INICIO_VIS = "2026-11-29"; // medição recomeçou em 29/11/2026 (pedido do Jeferson)
+    var deVis = filtroFin.vDe && filtroFin.vDe > INICIO_VIS ? filtroFin.vDe : INICIO_VIS;
+    var q = sb.from("visitas").select("aberto_em,primeiro_item_em,enviado_em,vendedor,pedidos(status,excluido_em)").or("dispositivo.is.null,dispositivo.neq.telefone").order("aberto_em", {ascending:false}).limit(10000);
+    q = q.gte("aberto_em", deVis + "T00:00:00-03:00");
     q.then(function(r){
       var box = document.getElementById("finVisitas"); if (!box) return;
       if (r.error) { box.innerHTML = '<p class="msg erro">' + esc(erroTxt(r.error)) + '</p>'; return; }
-      var vs = r.data || [], agora = Date.now();
-      var sac = vs.filter(function(v){ return v.primeiro_item_em; }), env = vs.filter(function(v){ return v.enviado_em; });
+      var agora = Date.now(), pedDe = function(v){ var p = v.pedidos; return Array.isArray(p) ? p[0] : p; };
+      // fora da conta: visitas cujo pedido foi excluído (testes/lixeira)
+      var vs = (r.data || []).filter(function(v){ var p = pedDe(v); return !(p && p.excluido_em); });
+      var sac = vs.filter(function(v){ return v.primeiro_item_em; });
+      var env = vs.filter(function(v){ var p = pedDe(v); return p && STATUS_PRODUCAO.indexOf(p.status) >= 0; }); // só pedidos confirmados (confirmado em diante)
       var desist = sac.filter(function(v){ return !v.enviado_em && agora - new Date(v.aberto_em).getTime() > 2 * 3600 * 1000; });
       var semItem = vs.filter(function(v){ return !v.primeiro_item_em && !v.enviado_em && agora - new Date(v.aberto_em).getTime() > 2 * 3600 * 1000; });
       var pct = function(a){ return vs.length ? Math.round(a / vs.length * 100) + "%" : "—"; };
       var mx = Math.max(vs.length, 1), barra = function(rot, n, extra){ return '<div class="fin-barra"><span class="t">' + rot + '</span><span class="b"><i style="width:' + Math.max(2, Math.round(n / mx * 100)) + '%"></i></span><span class="n">' + n + (extra ? ' · ' + extra : '') + '</span></div>'; };
-      box.innerHTML = vs.length ? '<div class="fin-barras">' + barra("Abriram a loja", vs.length) + barra("Montaram sacola", sac.length, pct(sac.length)) + barra("Enviaram", env.length, pct(env.length)) + '</div>' +
+      box.innerHTML = vs.length ? '<div class="fin-barras">' + barra("Abriram a loja", vs.length) + barra("Montaram sacola", sac.length, pct(sac.length)) + barra("Confirmados", env.length, pct(env.length)) + '</div>' +
         '<div class="vis-mini"><div class="fin-kpi"><div class="r">Desistiram</div><div class="v">' + desist.length + '</div><div class="s">' + pct(desist.length) + ' · deixaram a sacola</div></div>' +
         '<div class="fin-kpi"><div class="r">Só olharam</div><div class="v">' + semItem.length + '</div><div class="s">' + pct(semItem.length) + ' · não escolheram nada</div></div></div>' +
-        '<p class="vis-nota">Desde o início da medição (12/11/2026). Desistência conta após 2 horas sem enviar.</p>'
+        '<p class="vis-nota">Desde ' + deVis.split("-").reverse().join("/") + '. Confirmados = pedidos confirmados em diante (aguardando, cancelados e excluídos ficam fora). Desistência conta após 2 horas sem enviar.</p>'
         : '<p class="vazio" style="margin:0">Nenhuma visita registrada ainda.</p>';
     });
   }

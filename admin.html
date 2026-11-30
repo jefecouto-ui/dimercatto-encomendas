@@ -62,7 +62,8 @@
   .ff-chip .ff-rot{font-size:12.5px;color:var(--suave);font-weight:600;display:flex;align-items:center;gap:6px}
   .ff-chip .ff-rot i{width:9px;height:9px;border-radius:3px;background:var(--cor)} .ff-chip.dia .ff-rot{text-transform:capitalize}
   .ff-chip b{font-size:20px;color:var(--texto);line-height:1.1} .ff-chip .ff-val{font-size:13px;font-weight:700;color:var(--vinho)}
-  .cup-linha td{color:#6B1424}
+  .cup-linha td{color:#6B1424} s.v-de{color:#9C8F88;font-weight:400;font-size:.85em;margin-right:4px}
+  .cup-modo{margin:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap} .cup-modo label{margin:0}
   .cup-form{flex-wrap:wrap;align-items:flex-end} .cup-cats{margin-top:10px} #cupCats{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px} .cup-cat{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:14px}
   .fin-grupos{margin-bottom:14px} .fin-grupos .dica{font-weight:400}
   .fin-grupos .g-qtd{display:block;font-size:12px;color:var(--suave);font-weight:400}
@@ -665,6 +666,11 @@
       box.querySelectorAll("[data-cupqr]").forEach(function(b){ b.onclick = function(){ abrirQrVendedor(b.dataset.cupqr, "Cupom " + b.dataset.cupcod, b.dataset.cupcod); }; });
       box.querySelectorAll("[data-cupativo]").forEach(function(b){ b.onclick = function(){ b.disabled = true; sb.from("cupons").update({ativo: b.dataset.v === "1"}).eq("codigo", b.dataset.cupativo).then(function(x){ if (x.error) alert(erroTxt(x.error)); carregarCupons(); }); }; });
     });
+    var modo = document.getElementById("cupModo");
+    if (modo && !modo.dataset.ok) { modo.dataset.ok = "1"; modo.value = (S.config || {}).desconto_rateado === false ? "0" : "1";
+      modo.onchange = function(){ var v = modo.value === "1", ok = document.getElementById("cupModoOk"); ok.textContent = " salvando…";
+        sb.from("configuracoes").upsert({chave: "desconto_rateado", valor: v}).then(function(x){ if (x.error) { ok.textContent = " ⚠ " + erroTxt(x.error); return; } S.config.desconto_rateado = v; ok.textContent = " ✓ salvo (vale na loja e no painel)"; }); };
+    }
     var add = document.getElementById("cupAdd");
     if (add && !add.dataset.ok) { add.dataset.ok = "1"; add.onclick = function(){
       var err = document.getElementById("cupErro"); err.hidden = true;
@@ -952,9 +958,9 @@
     if (p.motivo_alteracao) h += '<div class="meta" style="margin-top:8px">Motivo da alteração (o cliente vê): ' + esc(p.motivo_alteracao) + '</div>';
     if (p.obs_cozinha) h += '<div class="msg info" style="margin:10px 0 0">Cozinha: ' + esc(p.obs_cozinha) + '</div>';
     h += '<details><summary>Ver itens (' + (p.pedido_itens || []).length + ')</summary><div class="tabela"><table><thead><tr><th>Código</th><th>Produto</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr></thead><tbody>';
-    (p.pedido_itens || []).forEach(function(i){ h += '<tr><td>' + esc(i.codigo) + '</td><td>' + esc(i.nome) + (i.opcao ? '<div><b>' + esc(i.opcao) + '</b>' + (i.opcao_codigo ? ' <span class="tag">cód. ' + esc(i.opcao_codigo) + '</span>' : '') + '</div>' : '') + (i.observacao ? '<div class="meta">Obs.: ' + esc(i.observacao) + '</div>' : '') + '</td><td class="num">' + esc(qtdI(i)) + '</td><td class="num">' + reais(i.subtotal_centavos) + '</td></tr>'; });
+    (p.pedido_itens || []).forEach(function(i){ h += '<tr><td>' + esc(i.codigo) + '</td><td>' + esc(i.nome) + (i.opcao ? '<div><b>' + esc(i.opcao) + '</b>' + (i.opcao_codigo ? ' <span class="tag">cód. ' + esc(i.opcao_codigo) + '</span>' : '') + '</div>' : '') + (i.observacao ? '<div class="meta">Obs.: ' + esc(i.observacao) + '</div>' : '') + '</td><td class="num">' + esc(qtdI(i)) + '</td><td class="num">' + valorItemP(p, i) + '</td></tr>'; });
     if (p.modalidade === "entrega" && p.frete_status) h += '<tr><td></td><td><b>Frete</b>' + (p.distancia_km != null ? ' (' + numBR(p.distancia_km) + ' km)' : '') + '</td><td></td><td class="num">' + freteTxt(p) + '</td></tr>';
-    if (p.cupom) h += '<tr class="cup-linha"><td></td><td><b>🎁 Desconto cupom ' + esc(p.cupom) + '</b> (' + String(p.cupom_pct || "").replace(".", ",") + '%)</td><td></td><td class="num">− ' + reais(p.desconto_centavos || 0) + '</td></tr>';
+    if (p.cupom) h += '<tr class="cup-linha"><td></td><td><b>🎁 Cupom ' + esc(p.cupom) + '</b> (' + String(p.cupom_pct || "").replace(".", ",") + '%)' + ((S.config || {}).desconto_rateado !== false ? ' — já aplicado nos itens' : '') + '</td><td></td><td class="num">' + ((S.config || {}).desconto_rateado !== false ? 'economia ' + reais(p.desconto_centavos || 0) : '− ' + reais(p.desconto_centavos || 0)) + '</td></tr>';
     h += '</tbody></table></div>';
     if (p.pagamento) h += '<p class="meta">Pagamento: ' + esc(p.pagamento) + '</p>';
     if (p.observacoes) h += '<p class="meta">Observações: ' + esc(p.observacoes) + '</p>';
@@ -1080,6 +1086,8 @@
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arq;
     document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+  // item com desconto do cupom rateado (preço cheio riscado); modo "no total" mostra o valor cheio
+  function valorItemP(p, i){ var d = i.desconto_centavos || 0; return p.cupom && d && (S.config || {}).desconto_rateado !== false ? '<s class="v-de">' + reais(i.subtotal_centavos) + '</s> ' + reais(i.subtotal_centavos - d) : reais(i.subtotal_centavos); }
   function freteTxt(p){ return p.frete_status === "a_confirmar" ? '<b style="color:var(--erro)">a confirmar</b>' : p.frete_status === "gratis" ? "grátis" : reais(p.frete_centavos || 0); }
   function qtdUn(u, q){ return numBR(q) + " " + unid(u); }
   function qtdI(i){ return i.unidades ? numBR(i.unidades) + " un (≈ " + numBR(i.quantidade) + " kg)" : qtdUn(i.unidade, i.quantidade); }
@@ -1310,10 +1318,10 @@
     h += '<div class="secao">Itens</div><table><thead><tr><th class="ck">✓</th><th>Código</th><th>Produto</th><th class="num">Quantidade</th><th class="num">Preço un.</th><th class="num">Subtotal</th></tr></thead><tbody>';
     (p.pedido_itens || []).forEach(function(i){
       h += '<tr><td class="ck"><span class="caixa"></span></td><td>' + esc(i.codigo) + '</td><td><b>' + esc(i.nome) + '</b>' + (i.opcao ? '<div><b>→ ' + esc(i.opcao) + (i.opcao_codigo ? ' (cód. ' + esc(i.opcao_codigo) + ')' : '') + '</b></div>' : '') + (i.observacao ? '<div class="obs-item">Obs.: ' + esc(i.observacao) + '</div>' : '') + '</td>';
-      h += '<td class="num"><b>' + esc(qtdI(i)) + '</b></td><td class="num">' + (i.preco_centavos != null ? reais(i.preco_centavos) + (i.unidades ? '/kg' : '') : '—') + '</td><td class="num">' + reais(i.subtotal_centavos) + '</td></tr>';
+      h += '<td class="num"><b>' + esc(qtdI(i)) + '</b></td><td class="num">' + (i.preco_centavos != null ? reais(i.preco_centavos) + (i.unidades ? '/kg' : '') : '—') + '</td><td class="num">' + valorItemP(p, i) + '</td></tr>';
     });
     if (p.modalidade === "entrega" && p.frete_status) h += '<tr><td></td><td></td><td><b>Frete</b>' + (p.distancia_km != null ? ' (' + numBR(p.distancia_km) + ' km)' : '') + '</td><td></td><td></td><td class="num">' + freteTxt(p) + '</td></tr>';
-    if (p.cupom) h += '<tr><td></td><td></td><td><b>Desconto cupom ' + esc(p.cupom) + '</b> (' + String(p.cupom_pct || "").replace(".", ",") + '%)</td><td></td><td></td><td class="num">− ' + reais(p.desconto_centavos || 0) + '</td></tr>';
+    if (p.cupom) h += '<tr><td></td><td></td><td><b>Cupom ' + esc(p.cupom) + '</b> (' + String(p.cupom_pct || "").replace(".", ",") + '%)' + ((S.config || {}).desconto_rateado !== false ? ' — já aplicado nos itens' : '') + '</td><td></td><td></td><td class="num">' + ((S.config || {}).desconto_rateado !== false ? 'economia ' + reais(p.desconto_centavos || 0) : '− ' + reais(p.desconto_centavos || 0)) + '</td></tr>';
     h += '<tr class="tot"><td colspan="5" class="num">TOTAL ' + (p.total_estimado ? 'ESTIMADO (confirmar após pesagem)' : '') + '</td><td class="num">' + reais(p.total_centavos) + '</td></tr>';
     if (p.total_estimado) h += '<tr><td colspan="5" class="num">Total final após pesagem</td><td class="num">R$ ____________</td></tr>';
     h += '</tbody></table></div></div>';
@@ -2302,6 +2310,7 @@
       '<div><label for="cupPct">Desconto (%)</label><input type="number" id="cupPct" min="1" max="50" step="0.5" placeholder="10" style="width:90px"></div>' +
       '<div><label for="cupVal">Válido até</label><input type="date" id="cupVal" value="2026-12-22"></div>' +
       '<button type="button" class="btn" id="cupAdd">+ Criar cupom</button></div>' +
+      '<div class="cup-modo"><label for="cupModo">Como o desconto aparece</label><select id="cupModo"><option value="1">Rateado nos itens (cada item com o preço menor)</option><option value="0">No total do pedido (uma linha de desconto)</option></select> <span class="dica" id="cupModoOk"></span></div>' +
       '<div class="cup-cats"><span class="dica">Vale para as categorias:</span><div id="cupCats">carregando…</div></div><p class="erro" id="cupErro" hidden></p><div id="cupLista" style="margin-top:12px"></div></div>';
     main.innerHTML = h;
     ["datas","horarios","pagamentos"].forEach(desenharChips);

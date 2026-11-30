@@ -62,6 +62,8 @@
   .ff-chip .ff-rot{font-size:12.5px;color:var(--suave);font-weight:600;display:flex;align-items:center;gap:6px}
   .ff-chip .ff-rot i{width:9px;height:9px;border-radius:3px;background:var(--cor)} .ff-chip.dia .ff-rot{text-transform:capitalize}
   .ff-chip b{font-size:20px;color:var(--texto);line-height:1.1} .ff-chip .ff-val{font-size:13px;font-weight:700;color:var(--vinho)}
+  .cup-linha td{color:#6B1424}
+  .cup-form{flex-wrap:wrap;align-items:flex-end} .cup-cats{margin-top:10px} #cupCats{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px} .cup-cat{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:14px}
   .fin-grupos{margin-bottom:14px} .fin-grupos .dica{font-weight:400}
   .fin-grupos .g-qtd{display:block;font-size:12px;color:var(--suave);font-weight:400}
   @media (max-width:600px){ .fin-grupos .g-opc{display:none} .fin-grupos .fin-tab{font-size:13.5px} .fin-grupos .fin-tab th{font-size:11.5px} }
@@ -382,7 +384,7 @@
     <div class="barra-acoes" style="margin-top:10px"><div style="flex:0 1 230px"><label for="ePBusca">Buscar produto</label><input type="search" id="ePBusca" placeholder="Código ou nome" autocomplete="off"></div><div class="cresce"><label for="ePNovo">Adicionar produto <span class="dica" id="ePBuscaN"></span></label><select id="ePNovo"></select></div><button type="button" class="btn sec" id="ePAdd">+ Adicionar</button><button type="button" class="btn sec" id="ePPrecos" title="Troca o preço dos itens deste pedido pelo preço atual do cadastro">↻ Atualizar preços</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px">
       <label class="check"><input type="checkbox" id="ePFinal"> Quantidades já pesadas — valor final (não estimado)</label>
-      <div style="font-size:20px;font-weight:700">Total: <span id="ePTotal">R$ 0,00</span></div>
+      <div style="font-size:20px;font-weight:700">Total: <span id="ePTotal">R$ 0,00</span></div><div class="dica" id="ePCupNota" hidden></div>
     </div>
     <div style="margin-top:14px"><label for="ePMotivo">Motivo da alteração <span class="dica">o cliente vê no link de acompanhamento</span></label><input type="text" id="ePMotivo" maxlength="300" placeholder="Ex.: peso final após a pesagem" list="motivosProntos"><datalist id="motivosProntos"><option value="Peso final após a pesagem"><option value="Alteração a pedido do cliente"><option value="Item indisponível — substituído"><option value="Item indisponível — retirado do pedido"></datalist></div>
     <div class="grade" style="margin-top:14px">
@@ -636,6 +638,49 @@
         '<p class="vis-nota">Desde ' + deVis.split("-").reverse().join("/") + '. Confirmados = pedidos confirmados em diante (aguardando, cancelados e excluídos ficam fora). Desistência conta após 2 horas sem enviar.</p>'
         : '<p class="vazio" style="margin:0">Nenhuma visita registrada ainda.</p>';
     });
+  }
+  /* ---------- Cupons de desconto (link ?cupom=) ---------- */
+  var cupCatNomes = {};
+  function carregarCupons(){
+    var box = document.getElementById("cupLista"), cats = document.getElementById("cupCats"); if (!box) return;
+    Promise.all([
+      sb.from("categorias").select("id,nome,ativo").order("ordem"),
+      sb.from("cupons").select("*").order("criado_em", {ascending:false}),
+      sb.from("pedidos").select("cupom,status,desconto_centavos,total_centavos").not("cupom", "is", null).is("excluido_em", null)
+    ]).then(function(rs){
+      if (rs[1].error) { box.innerHTML = '<p class="erro">' + esc(erroTxt(rs[1].error)) + '</p>'; return; }
+      cupCatNomes = {}; (rs[0].data || []).forEach(function(c){ cupCatNomes[c.id] = c.nome; });
+      if (!cats.dataset.ok) { cats.dataset.ok = "1"; cats.innerHTML = (rs[0].data || []).filter(function(c){ return c.ativo; }).map(function(c){ return '<label class="cup-cat"><input type="checkbox" value="' + c.id + '" checked> ' + esc(c.nome) + '</label>'; }).join(""); }
+      var uso = {}; (rs[2].data || []).forEach(function(p){ if (p.status === "cancelado") return; var u = uso[p.cupom] || (uso[p.cupom] = {n:0, d:0, c:0}); u.n++; u.d += p.desconto_centavos || 0; if (STATUS_PRODUCAO.indexOf(p.status) >= 0) u.c++; });
+      var lista = rs[1].data || [], base = location.href.replace(/admin\.html.*$/, ""), hoje = new Date().toISOString().slice(0, 10);
+      if (!lista.length) { box.innerHTML = '<p class="dica">Nenhum cupom criado ainda.</p>'; return; }
+      box.innerHTML = '<div class="tabela"><table><thead><tr><th>Cupom</th><th class="num">%</th><th>Validade</th><th>Categorias</th><th class="num">Usos</th><th class="num">Desconto dado</th><th></th></tr></thead><tbody>' + lista.map(function(c){
+        var u = uso[c.codigo] || {n:0, d:0, c:0}, venc = c.validade < hoje, link = base + "?cupom=" + encodeURIComponent(c.codigo);
+        var nAtivas = document.querySelectorAll("#cupCats input").length;
+        var cs = !c.categorias ? "Todas" : (c.categorias.length >= nAtivas && nAtivas ? "Todas do cardápio (" + c.categorias.length + ")" : c.categorias.map(function(id){ return cupCatNomes[id] || ("#" + id); }).join(", "));
+        return '<tr' + (c.ativo && !venc ? '' : ' style="opacity:.55"') + '><td><code>' + esc(c.codigo) + '</code>' + (venc ? ' <span class="tag off">vencido</span>' : !c.ativo ? ' <span class="tag off">desativado</span>' : '') + '<div class="dica">' + esc(link) + '</div></td><td class="num">' + String(c.percentual).replace(".", ",") + '%</td><td>' + c.validade.split("-").reverse().join("/") + '</td><td><span class="dica">' + esc(cs) + '</span></td><td class="num">' + u.n + (u.c !== u.n ? ' <span class="dica">(' + u.c + ' confirm.)</span>' : '') + '</td><td class="num">' + reais(u.d) + '</td>' +
+          '<td class="num"><button type="button" class="btn sec peq" data-cuplink="' + esc(link) + '">Copiar link</button> <button type="button" class="btn sec peq" data-cupqr="' + esc(link) + '" data-cupcod="' + esc(c.codigo) + '">QR code</button> <button type="button" class="btn sec peq" data-cupativo="' + esc(c.codigo) + '" data-v="' + (c.ativo ? 0 : 1) + '">' + (c.ativo ? 'Desativar' : 'Ativar') + '</button></td></tr>';
+      }).join("") + '</tbody></table></div>';
+      box.querySelectorAll("[data-cuplink]").forEach(function(b){ b.onclick = function(){ var t = b.dataset.cuplink; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ b.textContent = "✓ Copiado"; setTimeout(function(){ b.textContent = "Copiar link"; }, 1500); }, function(){ prompt("Copie o link:", t); }); }; });
+      box.querySelectorAll("[data-cupqr]").forEach(function(b){ b.onclick = function(){ abrirQrVendedor(b.dataset.cupqr, "Cupom " + b.dataset.cupcod, b.dataset.cupcod); }; });
+      box.querySelectorAll("[data-cupativo]").forEach(function(b){ b.onclick = function(){ b.disabled = true; sb.from("cupons").update({ativo: b.dataset.v === "1"}).eq("codigo", b.dataset.cupativo).then(function(x){ if (x.error) alert(erroTxt(x.error)); carregarCupons(); }); }; });
+    });
+    var add = document.getElementById("cupAdd");
+    if (add && !add.dataset.ok) { add.dataset.ok = "1"; add.onclick = function(){
+      var err = document.getElementById("cupErro"); err.hidden = true;
+      var cod = document.getElementById("cupCod").value.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9_-]/g, "");
+      var pct = Number(String(document.getElementById("cupPct").value).replace(",", ".")), val = document.getElementById("cupVal").value;
+      var marc = [].map.call(document.querySelectorAll("#cupCats input:checked"), function(i){ return Number(i.value); });
+      var todas = document.querySelectorAll("#cupCats input").length;
+      var falha = cod.length < 3 ? "Código com pelo menos 3 letras/números (ex.: NATAL10)." : !(pct > 0 && pct <= 50) ? "Desconto entre 1% e 50%." : !val ? "Informe a validade." : !marc.length ? "Marque pelo menos uma categoria." : "";
+      if (falha) { err.textContent = falha; err.hidden = false; return; }
+      add.disabled = true;
+      sb.from("cupons").insert({ codigo: cod, percentual: pct, validade: val, categorias: marc.length === todas ? marc : marc, criado_por: S.usuario.email }).then(function(x){
+        add.disabled = false;
+        if (x.error) { err.textContent = x.error.code === "23505" ? 'Já existe o cupom "' + cod + '".' : erroTxt(x.error); err.hidden = false; return; }
+        document.getElementById("cupCod").value = ""; document.getElementById("cupPct").value = ""; carregarCupons();
+      });
+    }; }
   }
   // Ranking dos grupos de vendedoras: soma dos pedidos (sem cancelados) e dos confirmados por grupo
   function rankingGrupos(validos, soma){
@@ -909,6 +954,7 @@
     h += '<details><summary>Ver itens (' + (p.pedido_itens || []).length + ')</summary><div class="tabela"><table><thead><tr><th>Código</th><th>Produto</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr></thead><tbody>';
     (p.pedido_itens || []).forEach(function(i){ h += '<tr><td>' + esc(i.codigo) + '</td><td>' + esc(i.nome) + (i.opcao ? '<div><b>' + esc(i.opcao) + '</b>' + (i.opcao_codigo ? ' <span class="tag">cód. ' + esc(i.opcao_codigo) + '</span>' : '') + '</div>' : '') + (i.observacao ? '<div class="meta">Obs.: ' + esc(i.observacao) + '</div>' : '') + '</td><td class="num">' + esc(qtdI(i)) + '</td><td class="num">' + reais(i.subtotal_centavos) + '</td></tr>'; });
     if (p.modalidade === "entrega" && p.frete_status) h += '<tr><td></td><td><b>Frete</b>' + (p.distancia_km != null ? ' (' + numBR(p.distancia_km) + ' km)' : '') + '</td><td></td><td class="num">' + freteTxt(p) + '</td></tr>';
+    if (p.cupom) h += '<tr class="cup-linha"><td></td><td><b>🎁 Desconto cupom ' + esc(p.cupom) + '</b> (' + String(p.cupom_pct || "").replace(".", ",") + '%)</td><td></td><td class="num">− ' + reais(p.desconto_centavos || 0) + '</td></tr>';
     h += '</tbody></table></div>';
     if (p.pagamento) h += '<p class="meta">Pagamento: ' + esc(p.pagamento) + '</p>';
     if (p.observacoes) h += '<p class="meta">Observações: ' + esc(p.observacoes) + '</p>';
@@ -1112,6 +1158,7 @@
     document.getElementById("ePPag").innerHTML = '<option value="">A combinar</option>' + lista.map(function(f){ return '<option' + (f === valor ? " selected" : "") + '>' + escH(f) + '</option>'; }).join("");
   }
   function abrirEdicao(p){
+    var nCup = document.getElementById("ePCupNota"); nCup.hidden = !p.cupom; nCup.textContent = p.cupom ? "🎁 Valor antes do desconto do cupom " + p.cupom + " (" + String(p.cupom_pct || "").replace(".", ",") + "%). O desconto é recalculado sozinho ao salvar." : "";
     if (!p) return;
     pedEdit = p;
     document.getElementById("dlgPedidoTitulo").textContent = "Editar pedido " + p.numero;
@@ -1266,6 +1313,7 @@
       h += '<td class="num"><b>' + esc(qtdI(i)) + '</b></td><td class="num">' + (i.preco_centavos != null ? reais(i.preco_centavos) + (i.unidades ? '/kg' : '') : '—') + '</td><td class="num">' + reais(i.subtotal_centavos) + '</td></tr>';
     });
     if (p.modalidade === "entrega" && p.frete_status) h += '<tr><td></td><td></td><td><b>Frete</b>' + (p.distancia_km != null ? ' (' + numBR(p.distancia_km) + ' km)' : '') + '</td><td></td><td></td><td class="num">' + freteTxt(p) + '</td></tr>';
+    if (p.cupom) h += '<tr><td></td><td></td><td><b>Desconto cupom ' + esc(p.cupom) + '</b> (' + String(p.cupom_pct || "").replace(".", ",") + '%)</td><td></td><td></td><td class="num">− ' + reais(p.desconto_centavos || 0) + '</td></tr>';
     h += '<tr class="tot"><td colspan="5" class="num">TOTAL ' + (p.total_estimado ? 'ESTIMADO (confirmar após pesagem)' : '') + '</td><td class="num">' + reais(p.total_centavos) + '</td></tr>';
     if (p.total_estimado) h += '<tr><td colspan="5" class="num">Total final após pesagem</td><td class="num">R$ ____________</td></tr>';
     h += '</tbody></table></div></div>';
@@ -2249,6 +2297,12 @@
     h += '<div id="cfgMsg"></div><button class="btn" type="submit">Salvar configurações</button></form>';
     h += '<div class="card" style="margin-top:20px"><h2>Equipe com acesso ao painel</h2><div id="equipeLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><div class="cresce"><label for="eqEmail">E-mail</label><input type="email" id="eqEmail"></div><div class="cresce"><label for="eqNome">Nome</label><input type="text" id="eqNome"></div><div><label for="eqPapel">Acesso</label><select id="eqPapel"><option value="atendente">Atendente / vendedor</option><option value="gerente">Gerente (autoriza, cancela e exclui pedidos)</option><option value="admin">Administrador</option></select></div><button class="btn sec" type="button" id="eqAdd">Adicionar</button></div><p class="dica">Só administradores incluem ou removem pessoas. Depois de incluída, a pessoa entra em "Primeiro acesso? Crie sua senha" com o mesmo e-mail. E-mails fora da equipe não conseguem criar senha.</p></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Vendedores</h2><p class="dica" style="margin-top:0">O link do vendedor é o da loja com <strong>?v=código</strong>. Só códigos cadastrados e ativos são gravados no pedido. O administrador pode trocar o código (muda o link e o QR; os pedidos acompanham). <strong>WhatsApp próprio</strong> (opcional): os pedidos e a Ajuda pelo link da vendedora vão para o celular dela; o pedido continua caindo no painel. Em branco, usa o WhatsApp da loja.</p><div id="vendLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" id="vendForm" style="margin-top:10px"><div class="cresce"><label for="vdCod">Código (opcional, ex.: ana)</label><input type="text" id="vdCod" maxlength="30" autocapitalize="off" placeholder="Gerado pelo nome"></div><div class="cresce"><label for="vdNome">Nome</label><input type="text" id="vdNome" maxlength="80"></div><div class="cresce"><label for="vdGrupo">Grupo</label><input type="text" id="vdGrupo" maxlength="60" list="vGrupos" placeholder="Escolha ou digite"></div><button class="btn sec" type="button" id="vdAdd">Adicionar</button></div></div>';
+    if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardCupons"><h2>Cupons de desconto</h2><p class="dica" style="margin-top:0">O link com cupom é o da loja com <strong>?cupom=CÓDIGO</strong> (pode juntar com o da vendedora). Desconto em % só nos produtos das categorias marcadas, até a validade, <strong>um uso por WhatsApp</strong>. O desconto é calculado pelo sistema ao gravar o pedido.</p>' +
+      '<div class="barra-acoes cup-form"><div><label for="cupCod">Código</label><input type="text" id="cupCod" maxlength="30" placeholder="NATAL10" autocapitalize="characters" style="text-transform:uppercase"></div>' +
+      '<div><label for="cupPct">Desconto (%)</label><input type="number" id="cupPct" min="1" max="50" step="0.5" placeholder="10" style="width:90px"></div>' +
+      '<div><label for="cupVal">Válido até</label><input type="date" id="cupVal" value="2026-12-22"></div>' +
+      '<button type="button" class="btn" id="cupAdd">+ Criar cupom</button></div>' +
+      '<div class="cup-cats"><span class="dica">Vale para as categorias:</span><div id="cupCats">carregando…</div></div><p class="erro" id="cupErro" hidden></p><div id="cupLista" style="margin-top:12px"></div></div>';
     main.innerHTML = h;
     ["datas","horarios","pagamentos"].forEach(desenharChips);
     desenharFaixas(); desenharFrFaixas();
@@ -2266,7 +2320,7 @@
     document.getElementById("btnBackup").onclick = baixarBackup;
     mostrarUltimoBackup();
     if (S.papel !== "admin") { ["eqAdd","vdAdd"].forEach(function(id){ var b = document.getElementById(id); b.disabled = true; b.title = "Somente administradores"; }); }
-    carregarEquipe(); carregarVendedores();
+    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") carregarCupons();
   }
   function ddmmParaISO(t){
     var m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null;

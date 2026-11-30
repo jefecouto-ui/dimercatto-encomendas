@@ -464,6 +464,12 @@
   .barra-cat .cat-btn.ativa{color:#6B1424!important;font-weight:800}
   .barra-cat .cat-btn.ativa .bc-nome{text-decoration:underline;text-decoration-color:#E9D7A8;text-decoration-thickness:3px;text-underline-offset:4px}
   @media (min-width:700px){ .barra-cat .voltar-ini,.barra-cat .cat-btn{width:96px;font-size:13.5px} .barra-cat .bc-foto{width:68px;height:68px} }
+  /* cupom de desconto */
+  .faixa-cupom{background:#E9D7A8;color:#5E1120;text-align:center;padding:9px 14px;font-size:14px;line-height:1.35;border-bottom:1px solid rgba(94,17,32,.2)}
+  .faixa-cupom b{color:#5E1120}
+  .linha-desc{display:flex;justify-content:space-between;gap:10px;padding:8px 0;color:#6B1424;font-size:14.5px;border-top:1px dashed rgba(107,20,36,.3)}
+  .linha-desc b{white-space:nowrap}
+  .btn-link{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;padding:0;margin-left:4px}
   /* celular: grade de fotos, 4 por linha, todas as categorias visíveis (escolhido em 28/11) */
   @media (max-width:699px){
     body .barra-cat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;gap:10px 4px;padding:12px 8px 10px;position:static}
@@ -842,6 +848,7 @@
       : ref ? (canal(ref) || "Outro site")
       : nav === "App Instagram" ? "Instagram" : nav === "App Facebook" ? "Facebook"
       : q.get("fbclid") ? "Facebook" : q.get("gclid") ? "Google"
+      : q.get("cupom") ? "Cupom " + q.get("cupom").toUpperCase().slice(0, 30)
       : estado.vendedor ? "Link da vendedora" : "Direto";
     return { origem: o, utm_source: us || null, utm_medium: (q.get("utm_medium") || "").slice(0, 60) || null, utm_campaign: (q.get("utm_campaign") || "").slice(0, 80) || null, ref_host: ref || null, navegador: nav };
   }
@@ -928,10 +935,32 @@
   function diaHojeIdx(){ return new Date().getDay(); }
   function diasTxt(p){ return (p.dias_semana || []).map(function(d){ return NOMES_DIA[d]; }).join(", "); }
   function totais(){
-    var t = 0, est = false, n = 0;
-    itensCarrinho().forEach(function(i){ t += subtotal(i.p, i.q); est = est || i.p.valor_estimado; n++; });
-    return { total:t, estimado:est, n:n };
+    var t = 0, est = false, n = 0, base = 0, cp = estado.cupom;
+    itensCarrinho().forEach(function(i){ var s = subtotal(i.p, i.q); t += s; est = est || i.p.valor_estimado; n++; if (cp && (!cp.categorias || cp.categorias.indexOf(i.p.categoria_id) >= 0)) base += s; });
+    var desc = cp ? Math.round(base * cp.percentual / 100) : 0;
+    return { total:t - desc, bruto:t, desconto:desc, estimado:est, n:n };
   }
+  /* ---------- cupom de desconto (link ?cupom=) — o valor final é calculado no servidor ---------- */
+  function linhaDesconto(t){
+    if (!estado.cupom) return "";
+    return '<div class="linha-desc"><span>🎁 Cupom <b>' + esc(estado.cupom.codigo) + '</b> (' + String(estado.cupom.percentual).replace(".", ",") + '%' + (estado.cupom.categorias ? ' nos produtos de Natal' : '') + ')</span><b>' + (t.desconto ? '− ' + reais(t.desconto) : '—') + '</b></div>';
+  }
+  function carregarCupom(){
+    var q = new URLSearchParams(location.search).get("cupom"), salvo = null;
+    try { salvo = sessionStorage.getItem("dm_cupom"); } catch(e){}
+    var cod = (q || salvo || "").trim().toUpperCase().slice(0, 30);
+    if (!cod || BALCAO) return;
+    api("rpc/validar_cupom", { method:"POST", body:{ p_codigo: cod } }).then(function(r){
+      if (!r || !r.ok) { estado.cupom = null; try { sessionStorage.removeItem("dm_cupom"); } catch(e){} if (q) avisar(r && r.erro ? r.erro : "Cupom não encontrado."); return; }
+      estado.cupom = { codigo: r.codigo, percentual: Number(r.percentual), categorias: r.categorias || null, validade: r.validade };
+      try { sessionStorage.setItem("dm_cupom", r.codigo); } catch(e){}
+      var f = document.getElementById("faixaCupom");
+      if (!f) { f = document.createElement("div"); f.id = "faixaCupom"; f.className = "faixa-cupom"; var m = document.querySelector("main"); if (m) m.insertBefore(f, m.firstChild); }
+      f.innerHTML = '🎁 Cupom <b>' + esc(r.codigo) + '</b> ativo: <b>' + String(r.percentual).replace(".", ",") + '% de desconto</b>' + (r.categorias ? ' nos produtos de Natal' : '') + ' · válido até ' + String(r.validade).split("-").reverse().join("/");
+      atualizarBarra(); if (estado.etapa === 3) telaConferir();
+    }, function(){});
+  }
+  function tirarCupom(){ estado.cupom = null; try { sessionStorage.removeItem("dm_cupom"); } catch(e){} var f = document.getElementById("faixaCupom"); if (f) f.remove(); }
   // WhatsApp próprio da vendedora: pedidos e Ajuda pelo link dela vão para o celular dela (o pedido continua no painel)
   function carregarWppVendedor(){
     estado.wppVendedor = null;
@@ -1006,6 +1035,7 @@
       estado.produtos = estado.produtos.filter(function(p){ return p.categoria_id == null || catsVisiveis[p.categoria_id]; });
       r[2].forEach(function(c){ estado.config[c.chave] = c.valor; });
       carregarWppVendedor();
+      carregarCupom();
       // opção do painel: produto sem foto não aparece na loja
       if (estado.config.ocultar_sem_foto === true) estado.produtos = estado.produtos.filter(function(p){ return !!p.foto_url; });
       // categoria com foto de capa: os produtos dela aparecem sem foto (a foto fica só na capa), exceto os destaques
@@ -1302,7 +1332,7 @@
     else {
       var h = '';
       itensCarrinho().forEach(function(i){ h += itemSacolaHTML(i); });
-      h += '<div class="folha-total"><div>Total' + (t.estimado ? '<small>Estimado — ' + (variacaoTxt(itensCarrinho()) ? esc(variacaoTxt(itensCarrinho())) + ' após a pesagem' : 'confirmado após a pesagem') + '</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
+      h += linhaDesconto(t) + '<div class="folha-total"><div>Total' + (t.estimado ? '<small>Estimado — ' + (variacaoTxt(itensCarrinho()) ? esc(variacaoTxt(itensCarrinho())) + ' após a pesagem' : 'confirmado após a pesagem') + '</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
       corpo.innerHTML = h;
     }
     document.getElementById("sacolaContinuar").disabled = !t.n;
@@ -1342,7 +1372,7 @@
       if (!t.n) hl += '<p class="vazio">Toque em <strong>+</strong> nos produtos que deseja.</p>';
       else {
         itensCarrinho().forEach(function(i){ hl += itemSacolaHTML(i); });
-        hl += '<div class="total"><div>Total' + (t.estimado ? '<small>Estimado</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
+        hl += linhaDesconto(t) + '<div class="total"><div>Total' + (t.estimado ? '<small>Estimado</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
       }
       hl += '<button class="btn-principal" type="button" id="lateralBtn"' + (t.n ? '' : ' disabled') + '>Continuar →</button>';
       lat.innerHTML = hl;
@@ -1371,7 +1401,7 @@
       else if (i.obs) h += '<div class="q">Obs.: ' + esc(i.obs) + '</div>';
       h += '</div><div class="v">' + reais(subtotal(i.p, i.q)) + (conferir ? '<button type="button" class="tirar-conf" data-tirarconf="' + esc(i.key) + '" aria-label="Excluir ' + esc(i.p.nome) + ' do pedido">' + LIXO + ' Excluir</button>' : '') + '</div></div>';
     });
-    h += '<div class="total"><div>Total' + (t.estimado ? '<small>Estimado — confirmado após a pesagem' + (variacaoTxt(itensCarrinho()) ? '; ' + esc(variacaoTxt(itensCarrinho())) : '') + '</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
+    h += linhaDesconto(t) + '<div class="total"><div>Total' + (t.estimado ? '<small>Estimado — confirmado após a pesagem' + (variacaoTxt(itensCarrinho()) ? '; ' + esc(variacaoTxt(itensCarrinho())) : '') + '</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
     return h;
   }
   function botoesOpcao(nome, lista, valorAtual, rotulo){
@@ -1509,8 +1539,8 @@
   function freteAtual(){
     var d = estado.dados, fr = d.frete;
     if (d.modalidade !== "entrega" || !freteAtivo() || !fr) return null;
-    if (fr.st === "ok") return Object.assign({km:fr.km}, freteCalc(fr.km, totais().total));
-    if (fr.st === "a_confirmar") return freteCalc(null, totais().total);
+    if (fr.st === "ok") return Object.assign({km:fr.km}, freteCalc(fr.km, totais().bruto));
+    if (fr.st === "a_confirmar") return freteCalc(null, totais().bruto);
     return null;
   }
   function freteBoxHTML(){
@@ -1742,6 +1772,7 @@
       L.push("Subtotal: " + reais(r.total_centavos - (r.frete_centavos || 0)));
       L.push("Frete" + (r.distancia_km != null ? " (" + kmBR(r.distancia_km) + " km)" : "") + ": " + (r.frete_status === "a_confirmar" ? "a confirmar" : r.frete_status === "gratis" ? "grátis" : reais(r.frete_centavos)));
     }
+    if (r.cupom && r.desconto_centavos) L.push("Desconto (cupom " + r.cupom + "): − " + reais(r.desconto_centavos));
     L.push("*Total " + (r.total_estimado ? "estimado" : "final") + ": " + reais(r.total_centavos) + "*");
     if (temAdiant()) L.push("Adiantamento para confirmar: " + reais(Math.min(ADIANTAMENTO, r.total_centavos)) + " — restante: " + reais(Math.max(0, r.total_centavos - ADIANTAMENTO)));
     if (temAdiant() && pixChave()) { L.push("Pix (CNPJ " + pixFmt(pixChave()) + ") — vou enviar o comprovante aqui."); L.push("Pix copia e cola: " + pixPayload(Math.min(ADIANTAMENTO, r.total_centavos), r.numero)); }
@@ -1780,6 +1811,7 @@
       frete_a_confirmar: d.modalidade === "entrega" && !!d.frete && d.frete.st === "a_confirmar",
       pagamento: d.pagamento || null, observacoes: d.observacoes || null,
       vendedor: estado.vendedor || null,
+      cupom: estado.cupom ? estado.cupom.codigo : null,
       visita_id: visita ? visita.id : null,
       cliente_novo: !!d.novo,
       cadastro: d.novo ? ((d.modalidade === "entrega" || !estado.config.entrega_ativa) && d.rua
@@ -1792,6 +1824,8 @@
       r.cliente = (d.nome || "").split(/\s+/)[0]; r.cliente_wpp = d.whatsapp;
       estado.resultado = r;
       estado.carrinho = {};
+      if (r.cupom) tirarCupom(); // um uso por WhatsApp
+
       d.observacoes = ""; d.novo = false; d.cpf = ""; d.nasc = ""; d.cadCep = ""; d.cadRua = ""; d.cadNum = ""; d.cadComp = ""; d.cadBairro = ""; d.cadCidade = "";
       if (BALCAO) { var vb = new URLSearchParams(location.search).get("v"); estado.vendedor = vb ? vb.slice(0,60) : null; estado.dados.nome = ""; estado.dados.whatsapp = ""; }
       else { estado.vendedor = null; estado.vendedorEm = null; }
@@ -1805,7 +1839,8 @@
       var msg = (e && e.message) ? e.message : "";
       var doServidor = e && e.dados && e.dados.code === "P0001";
       var amigavel = (doServidor || /indispon|mínima|máxima|inválid|Informe|Escolha|vazio/i.test(msg)) ? msg : "Não conseguimos registrar seu pedido agora. Verifique sua internet e tente de novo, ou toque em Ajuda para falar com a gente.";
-      document.getElementById("erroEnvio").innerHTML = '<div class="msg-erro" role="alert">' + esc(amigavel) + '</div>';
+      document.getElementById("erroEnvio").innerHTML = '<div class="msg-erro" role="alert">' + esc(amigavel) + (estado.cupom && /cupom/i.test(amigavel) ? ' <button type="button" class="btn-link" id="btnTirarCupom">Remover o cupom e continuar</button>' : '') + '</div>';
+      var btc = document.getElementById("btnTirarCupom"); if (btc) btc.onclick = function(){ tirarCupom(); telaConferir(); };
     });
   }
 

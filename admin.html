@@ -171,6 +171,8 @@
   .aval .coment{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
   #alerta{position:fixed;right:16px;bottom:16px;z-index:50;background:#1E7B45;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:340px;font-weight:600}
   #alerta button{margin-top:10px;margin-right:6px}
+  #alertaSessao{position:fixed;left:0;right:0;top:0;z-index:60;background:var(--erro);color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25);text-align:center}
+  #alertaSessao .btn{background:#fff;color:var(--erro);border-color:#fff}
   #somAviso{font-size:13px}
   [hidden]{display:none!important}
   /* Fichas de pedido para impressão */
@@ -527,7 +529,7 @@
     sb.auth.getUser().then(function(r){
       var u = r.data && r.data.user;
       if (!u) return telaLogin();
-      S.usuario = u;
+      S.usuario = u; saindo = false;
       return sb.from("equipe").select("email,nome,papel").then(function(q){
         var eu = (q.data || []).filter(function(x){ return x.email.toLowerCase() === (u.email||"").toLowerCase(); })[0];
         if (q.error || !eu) {
@@ -542,8 +544,12 @@
       });
     });
   }
-  document.getElementById("btnSair").onclick = function(){ sb.auth.signOut().then(function(){ telaLogin({tipo:"ok", texto:"Você saiu do painel."}); }); };
-  sb.auth.onAuthStateChange(function(ev){ if (ev === "PASSWORD_RECOVERY") telaLogin(null, "nova"); });
+  var saindo = false;
+  document.getElementById("btnSair").onclick = function(){ saindo = true; if (timerAlerta) { clearInterval(timerAlerta); timerAlerta = null; } sb.auth.signOut().then(function(){ telaLogin({tipo:"ok", texto:"Você saiu do painel."}); }); };
+  sb.auth.onAuthStateChange(function(ev){
+    if (ev === "PASSWORD_RECOVERY") telaLogin(null, "nova");
+    if (ev === "SIGNED_OUT" && S.usuario && !saindo) { S.usuario = null; sessaoExpirada(); }
+  });
 
   function carregarBase(){
     return Promise.all([
@@ -2711,12 +2717,26 @@
     atualizarBolhaAv();
     if (ultimoId == null) return;
     sb.from("pedidos").select("id,numero,cliente_nome,data_desejada,total_centavos").gt("id", ultimoId).order("id").then(function(r){
+      if (r.error && (r.status === 401 || /jwt|token|auth/i.test(r.error.message || ""))) return sessaoExpirada();
       if (r.error || !r.data || !r.data.length) return;
       ultimoId = r.data[r.data.length - 1].id;
       novos = novos.concat(r.data);
       mostrarAlerta(); tocarAlarme(); comecarPiscar();
       if (S.aba === "pedidos" && document.getElementById("listaPedidos")) carregarPedidos();
     });
+  }
+  function sessaoExpirada(){
+    if (document.getElementById("alertaSessao")) return;
+    if (timerAlerta) { clearInterval(timerAlerta); timerAlerta = null; }
+    var a = document.createElement("div"); a.id = "alertaSessao"; a.setAttribute("role","alert");
+    a.innerHTML = '<span>⚠️ Sua sessão expirou. Este painel <u>não está recebendo pedidos novos</u>.</span>' +
+      '<button type="button" class="btn peq" id="alertaSessaoEntrar">Entrar de novo</button>';
+    document.body.appendChild(a);
+    document.title = "⚠️ Sessão expirada · " + tituloOriginal;
+    document.getElementById("alertaSessaoEntrar").onclick = function(){
+      a.remove(); document.title = tituloOriginal; saindo = true; S.usuario = null;
+      sb.auth.signOut({scope:"local"}).finally(function(){ telaLogin({tipo:"erro", texto:"Sua sessão expirou. Entre de novo para continuar recebendo os pedidos."}); });
+    };
   }
   function mostrarAlerta(){
     var a = document.getElementById("alerta");

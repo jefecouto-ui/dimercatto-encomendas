@@ -63,6 +63,7 @@
   .ff-chip .ff-rot i{width:9px;height:9px;border-radius:3px;background:var(--cor)} .ff-chip.dia .ff-rot{text-transform:capitalize}
   .ff-chip b{font-size:20px;color:var(--texto);line-height:1.1} .ff-chip .ff-val{font-size:13px;font-weight:700;color:var(--vinho)}
   .cup-linha td{color:#6B1424} s.v-de{color:#9C8F88;font-weight:400;font-size:.85em;margin-right:4px}
+  .cup-nums{margin-top:10px} .cup-nums textarea{width:100%;min-height:70px} .dlg-cupnums{max-width:520px;width:calc(100% - 32px)}
   .cup-modo{margin:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap} .cup-modo label{margin:0}
   .cup-form{flex-wrap:wrap;align-items:flex-end} .cup-cats{margin-top:10px} #cupCats{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px} .cup-cat{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:14px}
   .fin-grupos{margin-bottom:14px} .fin-grupos .dica{font-weight:400}
@@ -640,6 +641,25 @@
         : '<p class="vazio" style="margin:0">Nenhuma visita registrada ainda.</p>';
     });
   }
+  function editarNumerosCupom(cod){
+    sb.from("cupom_numeros").select("whatsapp").eq("codigo", cod).then(function(r){
+      var atuais = (r.data || []).map(function(x){ return x.whatsapp; });
+      var dlg = document.createElement("dialog"); dlg.className = "dlg-cupnums";
+      dlg.innerHTML = '<h2>WhatsApp do cupom ' + esc(cod) + '</h2><p class="dica">Um número por linha. Só esses números conseguem usar o cupom (cada um uma vez). Apague tudo para deixar o cupom aberto.</p><textarea rows="10" style="width:100%">' + esc(atuais.join("\n")) + '</textarea><p class="dica cn-msg"></p><div class="barra-acoes"><button type="button" class="btn sec" data-x>Cancelar</button><button type="button" class="btn" data-ok>Salvar lista</button></div>';
+      document.body.appendChild(dlg); dlg.showModal();
+      dlg.querySelector("[data-x]").onclick = function(){ dlg.close(); dlg.remove(); };
+      dlg.querySelector("[data-ok]").onclick = function(){
+        var b = this; b.disabled = true;
+        sb.rpc("definir_numeros_cupom", { p_codigo: cod, p_numeros: dlg.querySelector("textarea").value, p_substituir: true }).then(function(y){
+          b.disabled = false;
+          if (y.error) { dlg.querySelector(".cn-msg").textContent = "⚠ " + erroTxt(y.error); return; }
+          dlg.close(); dlg.remove();
+          if (y.data && y.data.invalidos) alert(y.data.numeros + " WhatsApp liberado(s). " + y.data.invalidos + " número(s) inválido(s) ficaram de fora.");
+          carregarCupons();
+        });
+      };
+    });
+  }
   /* ---------- Cupons de desconto (link ?cupom=) ---------- */
   var cupCatNomes = {};
   function carregarCupons(){
@@ -647,8 +667,10 @@
     Promise.all([
       sb.from("categorias").select("id,nome,ativo").order("ordem"),
       sb.from("cupons").select("*").order("criado_em", {ascending:false}),
-      sb.from("pedidos").select("cupom,status,desconto_centavos,total_centavos").not("cupom", "is", null).is("excluido_em", null)
+      sb.from("pedidos").select("cupom,status,desconto_centavos,total_centavos").not("cupom", "is", null).is("excluido_em", null),
+      sb.from("cupom_numeros").select("codigo")
     ]).then(function(rs){
+      var nCup = {}; (rs[3].data || []).forEach(function(x){ nCup[x.codigo] = (nCup[x.codigo] || 0) + 1; });
       if (rs[1].error) { box.innerHTML = '<p class="erro">' + esc(erroTxt(rs[1].error)) + '</p>'; return; }
       cupCatNomes = {}; (rs[0].data || []).forEach(function(c){ cupCatNomes[c.id] = c.nome; });
       if (!cats.dataset.ok) { cats.dataset.ok = "1"; cats.innerHTML = (rs[0].data || []).filter(function(c){ return c.ativo; }).map(function(c){ return '<label class="cup-cat"><input type="checkbox" value="' + c.id + '" checked> ' + esc(c.nome) + '</label>'; }).join(""); }
@@ -659,11 +681,12 @@
         var u = uso[c.codigo] || {n:0, d:0, c:0}, venc = c.validade < hoje, link = base + "?cupom=" + encodeURIComponent(c.codigo);
         var nAtivas = document.querySelectorAll("#cupCats input").length;
         var cs = !c.categorias ? "Todas" : (c.categorias.length >= nAtivas && nAtivas ? "Todas do cardápio (" + c.categorias.length + ")" : c.categorias.map(function(id){ return cupCatNomes[id] || ("#" + id); }).join(", "));
-        return '<tr' + (c.ativo && !venc ? '' : ' style="opacity:.55"') + '><td><code>' + esc(c.codigo) + '</code>' + (venc ? ' <span class="tag off">vencido</span>' : !c.ativo ? ' <span class="tag off">desativado</span>' : '') + '<div class="dica">' + esc(link) + '</div></td><td class="num">' + String(c.percentual).replace(".", ",") + '%</td><td>' + c.validade.split("-").reverse().join("/") + '</td><td><span class="dica">' + esc(cs) + '</span></td><td class="num">' + u.n + (u.c !== u.n ? ' <span class="dica">(' + u.c + ' confirm.)</span>' : '') + '</td><td class="num">' + reais(u.d) + '</td>' +
-          '<td class="num"><button type="button" class="btn sec peq" data-cuplink="' + esc(link) + '">Copiar link</button> <button type="button" class="btn sec peq" data-cupqr="' + esc(link) + '" data-cupcod="' + esc(c.codigo) + '">QR code</button> <button type="button" class="btn sec peq" data-cupativo="' + esc(c.codigo) + '" data-v="' + (c.ativo ? 0 : 1) + '">' + (c.ativo ? 'Desativar' : 'Ativar') + '</button></td></tr>';
+        return '<tr' + (c.ativo && !venc ? '' : ' style="opacity:.55"') + '><td><code>' + esc(c.codigo) + '</code>' + (c.restrito ? ' <span class="tag" title="Só os WhatsApp da lista podem usar">🔒 ' + (nCup[c.codigo] || 0) + ' número(s)</span>' : '') + (venc ? ' <span class="tag off">vencido</span>' : !c.ativo ? ' <span class="tag off">desativado</span>' : '') + '<div class="dica">' + esc(link) + '</div></td><td class="num">' + String(c.percentual).replace(".", ",") + '%</td><td>' + c.validade.split("-").reverse().join("/") + '</td><td><span class="dica">' + esc(cs) + '</span></td><td class="num">' + u.n + (u.c !== u.n ? ' <span class="dica">(' + u.c + ' confirm.)</span>' : '') + '</td><td class="num">' + reais(u.d) + '</td>' +
+          '<td class="num"><button type="button" class="btn sec peq" data-cuplink="' + esc(link) + '">Copiar link</button> <button type="button" class="btn sec peq" data-cupqr="' + esc(link) + '" data-cupcod="' + esc(c.codigo) + '">QR code</button> <button type="button" class="btn sec peq" data-cupnums="' + esc(c.codigo) + '">WhatsApp</button> <button type="button" class="btn sec peq" data-cupativo="' + esc(c.codigo) + '" data-v="' + (c.ativo ? 0 : 1) + '">' + (c.ativo ? 'Desativar' : 'Ativar') + '</button></td></tr>';
       }).join("") + '</tbody></table></div>';
       box.querySelectorAll("[data-cuplink]").forEach(function(b){ b.onclick = function(){ var t = b.dataset.cuplink; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ b.textContent = "✓ Copiado"; setTimeout(function(){ b.textContent = "Copiar link"; }, 1500); }, function(){ prompt("Copie o link:", t); }); }; });
       box.querySelectorAll("[data-cupqr]").forEach(function(b){ b.onclick = function(){ abrirQrVendedor(b.dataset.cupqr, "Cupom " + b.dataset.cupcod, b.dataset.cupcod); }; });
+      box.querySelectorAll("[data-cupnums]").forEach(function(b){ b.onclick = function(){ editarNumerosCupom(b.dataset.cupnums); }; });
       box.querySelectorAll("[data-cupativo]").forEach(function(b){ b.onclick = function(){ b.disabled = true; sb.from("cupons").update({ativo: b.dataset.v === "1"}).eq("codigo", b.dataset.cupativo).then(function(x){ if (x.error) alert(erroTxt(x.error)); carregarCupons(); }); }; });
     });
     var modo = document.getElementById("cupModo");
@@ -684,7 +707,14 @@
       sb.from("cupons").insert({ codigo: cod, percentual: pct, validade: val, categorias: marc.length === todas ? marc : marc, criado_por: S.usuario.email }).then(function(x){
         add.disabled = false;
         if (x.error) { err.textContent = x.error.code === "23505" ? 'Já existe o cupom "' + cod + '".' : erroTxt(x.error); err.hidden = false; return; }
-        document.getElementById("cupCod").value = ""; document.getElementById("cupPct").value = ""; carregarCupons();
+        var nums = document.getElementById("cupNums").value.trim();
+        var fim = function(){ document.getElementById("cupCod").value = ""; document.getElementById("cupPct").value = ""; document.getElementById("cupNums").value = ""; carregarCupons(); };
+        if (!nums) return fim();
+        sb.rpc("definir_numeros_cupom", { p_codigo: cod, p_numeros: nums, p_substituir: true }).then(function(y){
+          if (y.error) { err.textContent = "Cupom criado, mas a lista de WhatsApp falhou: " + erroTxt(y.error); err.hidden = false; }
+          else if (y.data && y.data.invalidos) alert(y.data.numeros + " WhatsApp liberado(s). " + y.data.invalidos + " número(s) inválido(s) ficaram de fora.");
+          fim();
+        });
       });
     }; }
   }
@@ -2311,7 +2341,8 @@
       '<div><label for="cupVal">Válido até</label><input type="date" id="cupVal" value="2026-12-22"></div>' +
       '<button type="button" class="btn" id="cupAdd">+ Criar cupom</button></div>' +
       '<div class="cup-modo"><label for="cupModo">Como o desconto aparece</label><select id="cupModo"><option value="1">Rateado nos itens (cada item com o preço menor)</option><option value="0">No total do pedido (uma linha de desconto)</option></select> <span class="dica" id="cupModoOk"></span></div>' +
-      '<div class="cup-cats"><span class="dica">Vale para as categorias:</span><div id="cupCats">carregando…</div></div><p class="erro" id="cupErro" hidden></p><div id="cupLista" style="margin-top:12px"></div></div>';
+      '<div class="cup-cats"><span class="dica">Vale para as categorias:</span><div id="cupCats">carregando…</div></div>' +
+      '<div class="cup-nums"><label for="cupNums">Só para estes WhatsApp <span class="dica">um por linha. Quem não estiver na lista não consegue usar, mesmo com o link. Deixe em branco para um cupom aberto (1 uso por WhatsApp).</span></label><textarea id="cupNums" rows="3" placeholder="71 98765-4321&#10;71 99876-5432"></textarea></div><p class="erro" id="cupErro" hidden></p><div id="cupLista" style="margin-top:12px"></div></div>';
     main.innerHTML = h;
     ["datas","horarios","pagamentos"].forEach(desenharChips);
     desenharFaixas(); desenharFrFaixas();

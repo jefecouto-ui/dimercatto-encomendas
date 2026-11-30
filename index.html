@@ -959,11 +959,11 @@
     if (!cod || BALCAO) return;
     api("rpc/validar_cupom", { method:"POST", body:{ p_codigo: cod } }).then(function(r){
       if (!r || !r.ok) { estado.cupom = null; try { sessionStorage.removeItem("dm_cupom"); } catch(e){} if (q) avisar(r && r.erro ? r.erro : "Cupom não encontrado."); return; }
-      estado.cupom = { codigo: r.codigo, percentual: Number(r.percentual), categorias: r.categorias || null, validade: r.validade };
+      estado.cupom = { codigo: r.codigo, percentual: Number(r.percentual), categorias: r.categorias || null, validade: r.validade, restrito: !!r.restrito };
       try { sessionStorage.setItem("dm_cupom", r.codigo); } catch(e){}
       var f = document.getElementById("faixaCupom");
       if (!f) { f = document.createElement("div"); f.id = "faixaCupom"; f.className = "faixa-cupom"; var m = document.querySelector("main"); if (m) m.insertBefore(f, m.firstChild); }
-      f.innerHTML = '🎁 Cupom <b>' + esc(r.codigo) + '</b> ativo: <b>' + String(r.percentual).replace(".", ",") + '% de desconto</b>' + (r.categorias ? ' nos produtos de Natal' : '') + ' · válido até ' + String(r.validade).split("-").reverse().join("/");
+      f.innerHTML = '🎁 Cupom <b>' + esc(r.codigo) + '</b> ativo: <b>' + String(r.percentual).replace(".", ",") + '% de desconto</b>' + (r.categorias ? ' nos produtos de Natal' : '') + ' · válido até ' + String(r.validade).split("-").reverse().join("/") + (r.restrito ? '<br><small>Cupom pessoal: vale só para o WhatsApp que recebeu este link.</small>' : '');
       atualizarBarra(); if (estado.etapa === 3) telaConferir();
     }, function(){});
   }
@@ -1733,6 +1733,13 @@
   }
   function telaConferir(){
     if (!totais().n) return irPara(1);
+    // cupom pessoal: confere se vale para o WhatsApp informado (o servidor confere de novo ao gravar)
+    if (estado.cupom && estado.dados.whatsapp && estado.cupom.conferido !== soDigitos(estado.dados.whatsapp)) {
+      var cpW = soDigitos(estado.dados.whatsapp); estado.cupom.conferido = cpW;
+      api("rpc/validar_cupom", { method:"POST", body:{ p_codigo: estado.cupom.codigo, p_whatsapp: cpW } }).then(function(r){
+        if (r && r.ok === false && estado.cupom) { var cod = estado.cupom.codigo; tirarCupom(); avisar((r.erro || "Cupom não vale para este WhatsApp.") + " O pedido segue sem o desconto do " + cod + "."); if (estado.etapa === 3) telaConferir(); atualizarBarra(); }
+      }, function(){});
+    }
     var d = estado.dados, h = "";
     h += '<h1 class="titulo-etapa">Confira seu pedido</h1>';
     var cf = freteAtual(), rh = resumoItensHTML(false, true);

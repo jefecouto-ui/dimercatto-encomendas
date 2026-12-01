@@ -183,6 +183,9 @@
   #alertaSessao{position:fixed;left:0;right:0;top:0;z-index:60;background:var(--erro);color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25);text-align:center}
   #alertaSessao .btn{background:#fff;color:var(--erro);border-color:#fff}
   #somAviso{font-size:13px}
+  #somAviso.som-bloq{background:#FFD54A;color:#3A2A00;border-color:#FFD54A;font-weight:800;animation:somPulsa 1.2s ease-in-out infinite}
+  @keyframes somPulsa{50%{box-shadow:0 0 0 6px rgba(255,213,74,.35)}}
+  @media (prefers-reduced-motion:reduce){ #somAviso.som-bloq{animation:none} }
   [hidden]{display:none!important}
   /* Fichas de pedido para impressão */
   #areaImpressao{display:none}
@@ -2685,11 +2688,25 @@
   var ultimoId = null, timerAlerta = null, novos = [], tituloOriginal = document.title, piscar = null, audioCtx = null;
   var somLigado = false;
   try { somLigado = localStorage.getItem("dm_som") === "1"; } catch(e){}
-  function rotuloSom(){ document.getElementById("somAviso").textContent = somLigado ? "🔔 Som: ligado" : "🔕 Som: ativar"; }
+  // som ligado mas o navegador ainda não liberou o áudio (painel recarregado sem ninguém clicar): avisa em amarelo
+  function somTravado(){ return somLigado && (!audioCtx || audioCtx.state !== "running"); }
+  function rotuloSom(){
+    var b = document.getElementById("somAviso"), trav = somTravado();
+    b.textContent = !somLigado ? "🔕 Som: ativar" : trav ? "⚠️ Som travado: clique aqui" : "🔔 Som: ligado";
+    b.classList.toggle("som-bloq", trav);
+    b.title = trav ? "O navegador bloqueou o som até alguém clicar no painel. Clique uma vez para liberar." : "Som de aviso de pedido novo";
+  }
   // o navegador só libera o som depois de um clique: com o som ligado, o primeiro clique na página já prepara o áudio
   ["pointerdown","keydown"].forEach(function(ev){ document.addEventListener(ev, function(){ if (somLigado && (!audioCtx || audioCtx.state === "suspended")) { prepararAudio(); if (novos.length) tocarAlarme(); } }, true); });
-  function prepararAudio(){ try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); } catch(e){} }
+  function prepararAudio(){
+    try {
+      if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.onstatechange = rotuloSom; }
+      if (audioCtx.state === "suspended") audioCtx.resume().then(rotuloSom, rotuloSom);
+    } catch(e){}
+    rotuloSom();
+  }
   document.getElementById("somAviso").onclick = function(){
+    if (somTravado()) { prepararAudio(); if (novos.length) tocarAlarme(); else tocar(); return; } // só destrava
     somLigado = !somLigado; try { localStorage.setItem("dm_som", somLigado ? "1" : "0"); } catch(e){}
     prepararAudio(); rotuloSom(); if (somLigado) { if (novos.length) tocarAlarme(); else tocar(); } else pararAlarme();
   };
@@ -2726,7 +2743,8 @@
     var src = audioCtx.createBufferSource(); src.buffer = bufAlarme; src.connect(audioCtx.destination); src.start();
   }
   function iniciarAlertas(){
-    rotuloSom();
+    if (somLigado) prepararAudio(); // tenta liberar já; se o navegador bloquear, o botão fica amarelo
+    rotuloSom(); setTimeout(rotuloSom, 800);
     if (timerAlerta) return;
     sb.from("pedidos").select("id").order("id", {ascending:false}).limit(1).then(function(r){
       ultimoId = (r.data && r.data[0]) ? r.data[0].id : 0;
@@ -2764,7 +2782,7 @@
     var a = document.getElementById("alerta");
     if (!a) { a = document.createElement("div"); a.id = "alerta"; a.setAttribute("role","alert"); document.body.appendChild(a); }
     a.hidden = false;
-    a.innerHTML = '🔔 ' + (novos.length === 1 ? 'Novo pedido!' : novos.length + ' novos pedidos!') + '<div style="font-weight:500;font-size:14px;margin-top:6px">' +
+    a.innerHTML = '🔔 ' + (novos.length === 1 ? 'Novo pedido!' : novos.length + ' novos pedidos!') + (somTravado() ? '<div style="font-size:13px;margin-top:4px;color:#FFE38A">⚠️ Som travado: clique em qualquer lugar do painel</div>' : '') + '<div style="font-weight:500;font-size:14px;margin-top:6px">' +
       novos.slice(-4).map(function(p){ return esc(p.numero) + ' · ' + esc(p.cliente_nome) + ' · ' + esc(dataBR(p.data_desejada)) + ' · ' + reais(p.total_centavos); }).join("<br>") + '</div>' +
       '<button type="button" class="btn sec peq" id="alertaVer">Ver pedidos</button><button type="button" class="btn sec peq" id="alertaOk">✓ OK, recebido</button>';
     document.getElementById("alertaVer").onclick = function(){ fecharAlerta(); filtroPed.status = ""; abrirAba("pedidos"); };

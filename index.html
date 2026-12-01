@@ -38,6 +38,13 @@
   .wrap{max-width:620px;margin:0 auto;padding:0 16px}
 
   /* Topo */
+  .privacidade{margin:18px 0 4px;padding:14px 16px;border:1px solid #E8D3C0;border-radius:14px;background:#FFFBF7;font-size:14.5px;line-height:1.5;color:#4A3A32}
+  .privacidade .tit{display:flex;gap:10px;align-items:flex-start;font-weight:600;color:#2E211B}
+  .privacidade .tit svg{flex:none;color:var(--vinho);margin-top:1px}
+  .privacidade details{margin-top:8px}
+  .privacidade summary{cursor:pointer;color:var(--vinho);font-weight:700;padding:6px 0;min-height:44px;display:flex;align-items:center}
+  .privacidade ul{margin:6px 0 4px;padding-left:20px} .privacidade li{margin:4px 0}
+  .privacidade .rodape{font-size:13px;color:#6B5A50;margin:8px 0 0}
   header.topo{background:var(--vinho);color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(0,0,0,.12)}
   .topo .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
   .marca{font-family:"Great Vibes",cursive;font-size:32px;line-height:1;white-space:nowrap}
@@ -1521,11 +1528,23 @@
 
     h += '<div class="painel"><h2>Observações</h2><label class="campo" for="fObs" style="margin-top:0">Algo mais que devemos saber? <span class="dica">Opcional</span></label><textarea id="fObs" maxlength="600">' + esc(d.observacoes) + '</textarea></div>';
 
+    if (!BALCAO) h += privacidadeHTML();
     h += '<div class="acoes"><button type="button" class="btn-principal" id="btnConferir">Continuar para conferir →</button><button type="button" class="btn-sec" data-ir="1">← Voltar ao cardápio</button></div>';
     document.getElementById("app").innerHTML = h;
     if (temFaixas() && estado.dados.data) carregarFaixas();
     var fr = estado.dados.frete;
     if (freteAtivo() && estado.dados.modalidade === "entrega" && soDigitos(estado.dados.cep).length === 8 && estado.dados.numero && (!fr || fr.st === "carregando" || (fr.st === "ok" && Date.now() - (fr.em || 0) > 8*3600e3))) cotarFrete();
+  }
+  /* ---------- aviso de privacidade (LGPD) ---------- */
+  function privacidadeHTML(){
+    var cad = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    return '<div class="privacidade"><div class="tit">' + cad + '<span>Seus dados estão protegidos. Usamos suas informações só para preparar o seu pedido e cuidar do seu cadastro na Di Mercatto.</span></div>' +
+      '<details><summary>Como cuidamos dos seus dados</summary><ul>' +
+      '<li><b>O que pedimos:</b> nome, WhatsApp e endereço. No primeiro pedido, também CPF e data de nascimento, para o seu cadastro.</li>' +
+      '<li><b>Para que usamos:</b> confirmar, preparar e entregar o pedido, falar com você pelo WhatsApp sobre ele e manter o seu cadastro na loja.</li>' +
+      '<li><b>Quem tem acesso:</b> só a equipe da Di Mercatto que atende os pedidos. Não vendemos seus dados.</li>' +
+      '<li><b>Seus direitos:</b> a qualquer momento você pode pedir para ver, corrigir ou apagar seus dados. É só falar com a gente pelo <a href="' + linkWhats("Olá! Quero falar sobre os meus dados cadastrados.") + '" target="_blank" rel="noopener">WhatsApp da loja</a>.</li>' +
+      '</ul><p class="rodape">Ecoshop Comércio de Alimentos e Serviços Ltda (Di Mercatto), conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p></details></div>';
   }
   /* ---------- frete por km ---------- */
   var URL_FRETE = CFG.SUPABASE_URL + "/functions/v1/cotar-frete";

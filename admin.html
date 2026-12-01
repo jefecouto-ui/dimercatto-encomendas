@@ -54,6 +54,15 @@
   .fin-barra .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #finVisitas .fin-barra{grid-template-columns:132px 1fr 84px} #finVisitas .fin-barra .n{text-align:right;font-weight:700}
   .vis-mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px} .vis-mini .fin-kpi{padding:12px 14px;background:#FFF9F4} .vis-mini .fin-kpi .v{font-size:24px}
+  .tp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 14px}
+  .tp-kpis .fin-kpi{padding:12px 14px;background:#FFF9F4;text-align:center}
+  .tp-kpis .fin-kpi .r{font-size:11.5px;letter-spacing:.3px}
+  .tp-kpis .fin-kpi .v{font-size:24px}
+  .tp-kpis .fin-kpi.dest{background:var(--vinho);border-color:var(--vinho)} .tp-kpis .fin-kpi.dest .r,.tp-kpis .fin-kpi.dest .s{color:#F6DCCF} .tp-kpis .fin-kpi.dest .v{color:#fff}
+  .tp-tab th{white-space:nowrap} .tp-tab th.n,.tp-tab td.n{width:1%;white-space:nowrap;padding-left:14px}
+  .tp-tab td.o{white-space:nowrap} .tp-tab tr.zero td{color:#B5A59A}
+  .tp-tab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
+  @media (max-width:600px){ .tp-kpis{gap:6px} .tp-kpis .fin-kpi{padding:10px 6px} .tp-kpis .fin-kpi .v{font-size:19px} .tp-kpis .fin-kpi .r{font-size:10.5px} .tp-tab{font-size:13.5px} .tp-tab th{font-size:11px} .tp-tab th.n,.tp-tab td.n{padding-left:8px} }
   .vis-nota{font-size:12.5px;color:var(--suave);margin:10px 0 0;line-height:1.4}
   .fin-faixa{margin-bottom:14px;display:flex;flex-direction:column;gap:14px}
   .fin-faixa h3{font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--suave);margin:0 0 8px}
@@ -591,7 +600,7 @@
     if (s == null) return "—";
     if (s < 60) return "menos de 1 min";
     if (s < 3600) return Math.round(s / 60) + " min";
-    var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h + "h" + (m < 10 ? "0" : "") + m;
+    var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); if (m === 60) { h++; m = 0; } return h + "h" + (m ? " " + m + "min" : "");
   }
   function mediana(a){ if (!a.length) return null; var b = a.slice().sort(function(x, y){ return x - y; }), k = Math.floor(b.length / 2); return b.length % 2 ? b[k] : Math.round((b[k - 1] + b[k]) / 2); }
   // tabela "De onde vieram": origem registrada pela loja (a partir de 29/11 ~20h); link da vendedora aparece por nome
@@ -612,15 +621,28 @@
   function montarTempoFin(validos){
     var el = document.getElementById("finTempo"); if (!el) return;
     var com = validos.filter(function(p){ return p.tempo_total_s != null; });
-    var linha = function(rot, l){
-      var t = l.map(function(p){ return p.tempo_total_s; }), sc = l.map(function(p){ return p.tempo_sacola_s; }).filter(function(x){ return x != null; });
-      return '<tr><td>' + rot + '</td><td class="n">' + l.length + '</td><td class="n">' + durTxt(mediana(t)) + '</td><td class="n">' + durTxt(mediana(sc)) + '</td><td class="n">' + (t.length ? durTxt(Math.min.apply(null, t)) : "—") + '</td><td class="n">' + (t.length ? durTxt(Math.max.apply(null, t)) : "—") + '</td></tr>';
+    var PAUSA = 3600; // mais de 1 hora = o cliente saiu e voltou depois; fica fora do tempo típico
+    var deVez = function(l){ return l.filter(function(p){ return p.tempo_total_s <= PAUSA; }); };
+    var tipico = function(l){ var d = deVez(l); return d.length ? durTxt(mediana(d.map(function(p){ return p.tempo_total_s; }))) : "—"; };
+    var grupos = [
+      ["Por telefone", "#3A6EA5", com.filter(function(p){ return p.origem === "telefone"; })],
+      ["Link de vendedora", "#B8913A", com.filter(function(p){ return p.origem !== "telefone" && p.vendedor; })],
+      ["Direto pelo site", "#2F5D46", com.filter(function(p){ return p.origem !== "telefone" && !p.vendedor; })]];
+    var linha = function(rot, cor, l, total){
+      var d = deVez(l).length, v = l.length - d;
+      return '<tr' + (total ? ' class="fin-total"' : (l.length ? '' : ' class="zero"')) + '><td class="o">' + (cor ? '<span class="dot" style="background:' + cor + '"></span>' : '') + rot + '</td><td class="n">' + l.length + '</td><td class="n">' + (l.length ? tipico(l) : "—") + '</td><td class="n">' + (l.length ? d : "—") + '</td><td class="n">' + (l.length ? v : "—") + '</td></tr>';
     };
     var h = '<div class="fin-2"><div class="card"><h2>Tempo para fazer o pedido</h2>';
-    if (!com.length) h += '<p class="vazio" style="margin:0">Ainda sem pedidos medidos. A medição vale para pedidos feitos a partir de 12/11/2026.</p>';
-    else h += '<table class="fin-tab"><thead><tr><th>Origem</th><th class="n">Pedidos</th><th class="n">Tempo típico</th><th class="n">Montando a sacola</th><th class="n">Mais rápido</th><th class="n">Mais lento</th></tr></thead><tbody>' +
-      linha("📞 Por telefone (equipe)", com.filter(function(p){ return p.origem === "telefone"; })) + linha("Link de vendedora", com.filter(function(p){ return p.origem !== "telefone" && p.vendedor; })) + linha("Direto pelo site", com.filter(function(p){ return p.origem !== "telefone" && !p.vendedor; })) +
-      '</tbody><tfoot>' + linha("Todos", com).replace('<tr>', '<tr class="fin-total">') + '</tfoot></table><p style="font-size:12.5px;color:var(--suave);margin:8px 0 0">Tempo típico = metade dos clientes faz em menos tempo que isso. No site, conta de quando o cliente abriu o link até enviar. Por telefone, de quando a equipe abriu "Inserir pedido" (ou pôs o 1º item) até registrar.</p>';
+    if (!com.length) h += '<p class="vazio" style="margin:0">Ainda sem pedidos medidos neste período.</p>';
+    else {
+      var nd = deVez(com).length, nv = com.length - nd, pc = function(n){ return Math.round(n / com.length * 100) + "%"; };
+      h += '<div class="tp-kpis"><div class="fin-kpi dest"><div class="r">Tempo típico</div><div class="v">' + tipico(com) + '</div><div class="s">para fechar o pedido</div></div>' +
+        '<div class="fin-kpi"><div class="r">De uma vez</div><div class="v">' + nd + '</div><div class="s">' + pc(nd) + ' dos pedidos</div></div>' +
+        '<div class="fin-kpi"><div class="r">Voltaram depois</div><div class="v">' + nv + '</div><div class="s">' + pc(nv) + ' · pausa &gt; 1h</div></div></div>';
+      h += '<table class="fin-tab tp-tab"><thead><tr><th>Origem</th><th class="n">Pedidos</th><th class="n">Típico</th><th class="n">De uma vez</th><th class="n">Voltaram</th></tr></thead><tbody>' +
+        grupos.map(function(g){ return linha(g[0], g[1], g[2]); }).join("") + '</tbody><tfoot>' + linha("Total", "", com, true) + '</tfoot></table>' +
+        '<p class="vis-nota">Típico = metade dos pedidos é fechada em menos tempo que isso. Pedidos com pausa de mais de 1 hora (o cliente saiu e voltou depois) não entram no típico, para não distorcer a média.</p>';
+    }
     h += '</div><div class="card"><h2>Visitas na loja</h2><div id="finVisitas"><p class="vazio" style="margin:0">Carregando…</p></div></div></div>';
     el.innerHTML = h;
     var INICIO_VIS = "2026-11-29"; // medição recomeçou em 29/11/2026 (pedido do Jeferson)

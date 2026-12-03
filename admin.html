@@ -809,12 +809,12 @@
       }).join("") + '</div></div></div>';
       h += rankingGrupos(validos, soma);
       // por vendedor
-      var porV = {}; validos.forEach(function(p){ var v = nomeVend(p.vendedor) || "Sem vendedor (site)"; porV[v] = porV[v] || {n:0, v:0}; porV[v].n++; porV[v].v += p.total_centavos; });
-      vendAtivos.forEach(function(n){ porV[n] = porV[n] || {n:0, v:0}; });
+      var porV = {}; validos.forEach(function(p){ var v = nomeVend(p.vendedor) || "Sem vendedor (site)"; porV[v] = porV[v] || {n:0, v:0, t:0, l:0}; porV[v].n++; porV[v].v += p.total_centavos; if (p.origem === "telefone") porV[v].t++; else porV[v].l++; });
+      vendAtivos.forEach(function(n){ porV[n] = porV[n] || {n:0, v:0, t:0, l:0}; });
       var vs = Object.keys(porV).sort(function(a, b){ return (porV[b].v - porV[a].v) || a.localeCompare(b, "pt-BR"); });
-      h += '<div class="fin-2"><div class="card"><h2>Por vendedor</h2><table class="fin-tab"><thead><tr><th>Vendedor</th><th class="n">Pedidos</th><th class="n">Valor</th><th class="n">Ticket</th></tr></thead><tbody>' + vs.map(function(v){
-        return '<tr><td>' + esc(v) + '</td><td class="n">' + porV[v].n + '</td><td class="n">' + reais(porV[v].v) + '</td><td class="n">' + (porV[v].n ? reais(Math.round(porV[v].v / porV[v].n)) : "—") + '</td></tr>';
-      }).join("") + (function(){ var tn = 0, tv = 0; vs.forEach(function(v){ tn += porV[v].n; tv += porV[v].v; }); return '</tbody><tfoot><tr class="fin-total"><td>Total</td><td class="n">' + tn + '</td><td class="n">' + reais(tv) + '</td><td class="n">' + (tn ? reais(Math.round(tv / tn)) : "—") + '</td></tr></tfoot>'; })() + '</table></div>';
+      h += '<div class="fin-2"><div class="card"><h2>Por vendedor</h2><table class="fin-tab"><thead><tr><th>Vendedor</th><th class="n">Pedidos</th><th class="n" title="Pedidos digitados pela equipe (telefone/balcão)">📞 Digitados</th><th class="n" title="Pedidos feitos pelo próprio cliente no site">🌐 Cliente</th><th class="n">Valor</th><th class="n">Ticket</th></tr></thead><tbody>' + vs.map(function(v){
+        return '<tr><td>' + esc(v) + '</td><td class="n">' + porV[v].n + '</td><td class="n">' + porV[v].t + '</td><td class="n">' + porV[v].l + '</td><td class="n">' + reais(porV[v].v) + '</td><td class="n">' + (porV[v].n ? reais(Math.round(porV[v].v / porV[v].n)) : "—") + '</td></tr>';
+      }).join("") + (function(){ var tn = 0, tv = 0, tt = 0, tl = 0; vs.forEach(function(v){ tn += porV[v].n; tv += porV[v].v; tt += porV[v].t; tl += porV[v].l; }); return '</tbody><tfoot><tr class="fin-total"><td>Total</td><td class="n">' + tn + '</td><td class="n">' + tt + '</td><td class="n">' + tl + '</td><td class="n">' + reais(tv) + '</td><td class="n">' + (tn ? reais(Math.round(tv / tn)) : "—") + '</td></tr></tfoot>'; })() + '</table></div>';
       // por categoria
       var catDe = {}; (S.produtos || []).forEach(function(pr){ catDe[pr.id] = pr.categoria_id; });
       var nomeCat = {}; (S.categorias || []).forEach(function(c){ nomeCat[c.id] = c.nome; });
@@ -922,7 +922,7 @@
   }
 
   /* ================= PEDIDOS ================= */
-  var filtroPed = { de: hojeISO(), ate: "", status: "", horario: "", busca: "", ordem: "chegada" };
+  var filtroPed = { de: hojeISO(), ate: "", status: "", horario: "", busca: "", ordem: "chegada", origem: "" };
   function abaPedidos(){
     var h = '<h1>Pedidos</h1><div class="card nao-imprimir">';
     h += '<div style="margin-bottom:12px"><label for="fBuscaPed">🔎 Buscar pedido <span class="dica">nome do cliente, número (ex.: NAT-0024 ou 24) ou WhatsApp — procura em todas as datas</span></label><input type="search" id="fBuscaPed" autocomplete="off" placeholder="Ex.: Maria, NAT-0024, 24 ou 71987…" value="' + esc(filtroPed.busca) + '"></div>';
@@ -932,11 +932,13 @@
     h += '<div><label for="fSt">Situação</label><select id="fSt"><option value="">Todas</option>' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (filtroPed.status === s[0] ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div>';
     var fx = ordemFaixas();
     if (fx.length) h += '<div><label for="fHor">Faixa de horário</label><select id="fHor"><option value="">Todas</option>' + fx.map(function(f){ return '<option' + (filtroPed.horario === f ? " selected" : "") + '>' + esc(f) + '</option>'; }).join("") + '</select></div>';
+    h += '<div><label for="fOri">Quem fez o pedido</label><select id="fOri"><option value="">Todos</option><option value="telefone"' + (filtroPed.origem === "telefone" ? " selected" : "") + '>📞 Digitados pela equipe</option><option value="site"' + (filtroPed.origem === "site" ? " selected" : "") + '>🌐 Feitos pelo cliente</option></select></div>';
     h += '<div><label for="fOrdem">Ordenar por</label><select id="fOrdem"><option value="chegada"' + (filtroPed.ordem === "chegada" ? " selected" : "") + '>Chegada (mais novos em cima)</option><option value="retirada"' + (filtroPed.ordem === "retirada" ? " selected" : "") + '>Data e hora de retirada</option></select></div>';
     h += '<button class="btn sec" id="fAtualizar" type="button">Atualizar</button><button class="btn" id="fInserir" type="button">➕ Inserir pedido</button><button class="btn sec" id="fLixeira" type="button">' + (filtroPed.lixeira ? '← Voltar aos pedidos' : '🗑 Lixeira') + '</button></div></div><div id="listaPedidos"><p class="vazio">Carregando pedidos…</p></div>';
     main.innerHTML = h;
     ["fDe","fAte","fSt","fHor"].forEach(function(id){ var el = document.getElementById(id); if (el) el.onchange = function(){ filtroPed.de = document.getElementById("fDe").value; filtroPed.ate = document.getElementById("fAte").value; filtroPed.status = document.getElementById("fSt").value; var fh = document.getElementById("fHor"); filtroPed.horario = fh ? fh.value : ""; carregarPedidos(); }; });
     document.getElementById("fOrdem").onchange = function(){ filtroPed.ordem = this.value; carregarPedidos(); };
+    document.getElementById("fOri").onchange = function(){ filtroPed.origem = this.value; carregarPedidos(); };
     document.getElementById("fAtualizar").onclick = carregarPedidos;
     document.getElementById("fInserir").onclick = abrirInserirPedido;
     document.getElementById("fLixeira").onclick = function(){ filtroPed.lixeira = !filtroPed.lixeira; this.textContent = filtroPed.lixeira ? '← Voltar aos pedidos' : '🗑 Lixeira'; carregarPedidos(); };
@@ -962,6 +964,8 @@
     }
     if (filtroPed.status) q = q.eq("status", filtroPed.status);
     if (filtroPed.horario) q = q.eq("horario", filtroPed.horario);
+    if (filtroPed.origem === "telefone") q = q.eq("origem", "telefone");
+    else if (filtroPed.origem === "site") q = q.or("origem.is.null,origem.neq.telefone");
     q.then(function(r){
       var box = document.getElementById("listaPedidos"); if (!box) return;
       if (r.error) { box.innerHTML = '<div class="msg erro">' + esc(erroTxt(r.error)) + '</div>'; return; }
@@ -1023,7 +1027,7 @@
     if (p.pagamento) h += '<p class="meta">Pagamento: ' + esc(p.pagamento) + '</p>';
     if (p.observacoes) h += '<p class="meta">Observações: ' + esc(p.observacoes) + '</p>';
     var hist = (p.pedido_historico || []).slice().sort(function(a,b){ return a.em < b.em ? -1 : 1; });
-    if (hist.length) h += '<p class="meta">Histórico: ' + hist.map(function(x){ return esc(statusNome(x.status)) + ' (' + esc(dataHora(x.em)) + (x.por ? ', ' + esc(x.por) : '') + ')'; }).join(" → ") + '</p>';
+    if (hist.length) h += '<p class="meta">Histórico: ' + hist.map(function(x){ return esc(statusNome(x.status)) + ' (' + esc(dataHora(x.em)) + (x.por ? ', ' + esc(porHist(x.por, p)) : '') + ')'; }).join(" → ") + '</p>';
     h += '</details></div>';
     return h;
   }
@@ -1063,6 +1067,8 @@
   function carregarVendNomes(){
     return sb.from("vendedores").select("codigo,nome,ativo,grupo").then(function(r){ vendAtivos = []; vendLista = []; vendGrupo = {}; vendGrupoQtd = {}; (r.data || []).forEach(function(v){ if (v.codigo) { vendNomes[String(v.codigo).toLowerCase()] = v.nome || v.codigo; if (v.grupo) { vendGrupo[String(v.codigo).toLowerCase()] = v.grupo; if (v.ativo) vendGrupoQtd[v.grupo] = (vendGrupoQtd[v.grupo] || 0) + 1; } if (v.ativo) { vendAtivos.push(v.nome || v.codigo); vendLista.push({ codigo: v.codigo, nome: v.nome || v.codigo }); } } }); }, function(){});
   }
+  // histórico: pedido digitado pela equipe (balcão/telefone) aparece como registrado pela vendedora, não "cliente (site)"
+  function porHist(por, p){ if (p && p.origem === "telefone" && /^cliente \(site\)$/.test(por)) return "registrado por telefone — " + (nomeVend(p.vendedor) || "equipe"); return por; }
   function nomeVend(c){ if (!c) return ""; return vendNomes[String(c).toLowerCase()] || c; }
   var nomesAtend = null;
   function carregarNomesAtend(){

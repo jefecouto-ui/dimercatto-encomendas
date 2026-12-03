@@ -82,10 +82,15 @@
   .fin-barra .b{height:16px;background:#F3E6DA;border-radius:8px;overflow:hidden}
   .fin-barra .b i{display:block;height:100%;background:var(--vinho);border-radius:8px}
   .fin-barra .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  .fin-vend th,.fin-vend td{white-space:nowrap} .fin-vend td.n,.fin-vend th.n{padding-left:10px} .fin-vend td.o{color:var(--suave)} .fin-vend tr.fin-total td.o{color:inherit}
-  @media (max-width:600px){ .fin-vend .v-opc{display:none} .fin-vend td.n,.fin-vend th.n{padding-left:8px} .fin-vend th{font-size:11px} .fin-vend td:first-child{white-space:normal} }
   .fin-tab{width:100%;border-collapse:collapse;font-size:14px} .fin-tab th{text-align:left;font-size:12.5px;color:var(--suave);border-bottom:1px solid var(--borda);padding:6px 4px}
   .fin-tab td{padding:7px 4px;border-bottom:1px solid #F1E3D7;font-variant-numeric:tabular-nums} .fin-tab td.n,.fin-tab th.n{text-align:right} .fin-tot{border-top:2px solid var(--borda);padding-top:8px;margin-top:4px;font-weight:800} .fin-tot .b{visibility:hidden} .fin-tab tr.fin-total td{font-weight:800;border-top:2px solid var(--borda);border-bottom:0}
+  .fin-vend th,.fin-vend td{white-space:nowrap} .fin-vend td.n,.fin-vend th.n{padding-left:10px} .fin-vend td.o{color:var(--suave)} .fin-vend tr.fin-total td.o{color:inherit}
+  @media (max-width:600px){ .fin-vend .v-opc{display:none} .fin-vend td.n,.fin-vend th.n{padding-left:8px} .fin-vend th{font-size:11px} .fin-vend td:first-child{white-space:normal} }
+  .rc{display:none}
+  @media (max-width:860px){ .fin-2{grid-template-columns:minmax(0,1fr)} .fin-2>.card{min-width:0} }
+  @media (max-width:600px){ .rl{display:none} .rc{display:inline} .fin-2>.card{padding-left:12px;padding-right:12px}
+    .fin-vend,.tp-tab,.vis-orig{font-size:12.5px} .fin-vend th,.tp-tab th,.vis-orig th{font-size:10px;letter-spacing:0}
+    .fin-vend td.n,.fin-vend th.n,.tp-tab td.n,.tp-tab th.n,.vis-orig td.n,.vis-orig th.n{padding-left:6px} .tp-tab td.o{white-space:normal} }
   .fin-st{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
   .barra-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
   .barra-acoes .cresce{flex:1;min-width:180px}
@@ -641,7 +646,7 @@
       h += '<div class="tp-kpis"><div class="fin-kpi dest"><div class="r">Tempo típico</div><div class="v">' + tipico(com) + '</div><div class="s">para fechar o pedido</div></div>' +
         '<div class="fin-kpi"><div class="r">De uma vez</div><div class="v">' + nd + '</div><div class="s">' + pc(nd) + ' dos pedidos</div></div>' +
         '<div class="fin-kpi"><div class="r">Voltaram depois</div><div class="v">' + nv + '</div><div class="s">' + pc(nv) + ' · pausa &gt; 1h</div></div></div>';
-      h += '<table class="fin-tab tp-tab"><thead><tr><th>Origem</th><th class="n">Pedidos</th><th class="n">Típico</th><th class="n">De uma vez</th><th class="n">Voltaram</th></tr></thead><tbody>' +
+      h += '<table class="fin-tab tp-tab"><thead><tr><th>Origem</th><th class="n"><span class="rl">Pedidos</span><span class="rc">Ped.</span></th><th class="n">Típico</th><th class="n"><span class="rl">De uma vez</span><span class="rc">1 vez</span></th><th class="n">Voltaram</th></tr></thead><tbody>' +
         grupos.map(function(g){ return linha(g[0], g[1], g[2]); }).join("") + '</tbody><tfoot>' + linha("Total", "", com, true) + '</tfoot></table>' +
         '<p class="vis-nota">Típico = metade dos pedidos é fechada em menos tempo que isso. Pedidos com pausa de mais de 1 hora (o cliente saiu e voltou depois) não entram no típico, para não distorcer a média.</p>';
     }
@@ -814,7 +819,7 @@
       var porV = {}; validos.forEach(function(p){ var v = nomeVend(p.vendedor) || "Sem vendedor (site)"; porV[v] = porV[v] || {n:0, v:0, t:0, l:0}; porV[v].n++; porV[v].v += p.total_centavos; if (p.origem === "telefone") porV[v].t++; else porV[v].l++; });
       vendAtivos.forEach(function(n){ porV[n] = porV[n] || {n:0, v:0, t:0, l:0}; });
       var vs = Object.keys(porV).sort(function(a, b){ return (porV[b].v - porV[a].v) || a.localeCompare(b, "pt-BR"); });
-      h += '<div class="fin-2"><div class="card"><h2>Por vendedor</h2><table class="fin-tab fin-vend"><thead><tr><th>Vendedor</th><th class="n">Pedidos</th><th class="n o" title="Pedidos digitados pela equipe (telefone/balcão)">Digitados</th><th class="n o" title="Pedidos feitos pelo próprio cliente no site">Cliente</th><th class="n">Valor</th><th class="n v-opc">Ticket</th></tr></thead><tbody>' + vs.map(function(v){
+      h += '<div class="fin-2"><div class="card"><h2>Por vendedor</h2><table class="fin-tab fin-vend"><thead><tr><th>Vendedor</th><th class="n"><span class="rl">Pedidos</span><span class="rc">Ped.</span></th><th class="n o" title="Pedidos digitados pela equipe (telefone/balcão)"><span class="rl">Digitados</span><span class="rc">Digit.</span></th><th class="n o" title="Pedidos feitos pelo próprio cliente no site">Cliente</th><th class="n">Valor</th><th class="n v-opc">Ticket</th></tr></thead><tbody>' + vs.map(function(v){
         return '<tr><td>' + esc(v) + '</td><td class="n">' + porV[v].n + '</td><td class="n o">' + porV[v].t + '</td><td class="n o">' + porV[v].l + '</td><td class="n">' + reais(porV[v].v) + '</td><td class="n v-opc">' + (porV[v].n ? reais(Math.round(porV[v].v / porV[v].n)) : "—") + '</td></tr>';
       }).join("") + (function(){ var tn = 0, tv = 0, tt = 0, tl = 0; vs.forEach(function(v){ tn += porV[v].n; tv += porV[v].v; tt += porV[v].t; tl += porV[v].l; }); return '</tbody><tfoot><tr class="fin-total"><td>Total</td><td class="n">' + tn + '</td><td class="n o">' + tt + '</td><td class="n o">' + tl + '</td><td class="n">' + reais(tv) + '</td><td class="n v-opc">' + (tn ? reais(Math.round(tv / tn)) : "—") + '</td></tr></tfoot>'; })() + '</table></div>';
       // por categoria

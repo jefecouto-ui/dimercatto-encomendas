@@ -1,0 +1,32 @@
+name: Testes da loja e do painel
+# Roda os testes automáticos (tests/) a cada envio e em cada pull request.
+# Se algo quebrar, o GitHub marca o envio com ✗ e avisa por e-mail.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar o navegador de teste
+        working-directory: tests
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Rodar os testes
+        working-directory: tests
+        run: node run.js
+      - name: Guardar as telas das falhas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-das-falhas
+          path: tests/falhas

@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    {"id": 1, "nome": "Kits de Ceia", "icone": "🎄", "ordem": 1, "pedido_de": null, "pedido_ate": null, "layout": "kits", "aviso": null, "foto_url": null},
+    {"id": 2, "nome": "Salgados", "icone": "🥟", "ordem": 2, "pedido_de": null, "pedido_ate": null, "layout": "lista", "aviso": null, "foto_url": null}
+  ],
+  "produtos": [
+    {"codigo": "900001", "nome": "Kit Teste Ceia 6 pessoas", "descricao": "Produto fictício para teste", "categoria_id": 1, "unidade": "un", "preco_centavos": 45000, "minimo": 1, "incremento": 1, "maximo": null, "valor_estimado": false, "foto_url": null, "ordem": 1, "destaque": false, "selo": null, "subcategoria": null, "esgotado": false, "antecedencia_dias": null, "peso_unidade_g": null, "opcoes": null, "dias_semana": null, "pedido_ate": null, "pedido_de": null, "composicao": null},
+    {"codigo": "900002", "nome": "Coxinha Teste (cento)", "descricao": "Produto fictício para teste", "categoria_id": 2, "unidade": "un", "preco_centavos": 9000, "minimo": 1, "incremento": 1, "maximo": null, "valor_estimado": false, "foto_url": null, "ordem": 1, "destaque": false, "selo": null, "subcategoria": null, "esgotado": false, "antecedencia_dias": null, "peso_unidade_g": null, "opcoes": null, "dias_semana": null, "pedido_ate": null, "pedido_de": null, "composicao": null},
+    {"codigo": "900003", "nome": "Empada Teste (cento)", "descricao": "Produto fictício para teste", "categoria_id": 2, "unidade": "un", "preco_centavos": 11000, "minimo": 1, "incremento": 1, "maximo": null, "valor_estimado": false, "foto_url": null, "ordem": 2, "destaque": false, "selo": null, "subcategoria": null, "esgotado": false, "antecedencia_dias": null, "peso_unidade_g": null, "opcoes": null, "dias_semana": null, "pedido_ate": null, "pedido_de": null, "composicao": null}
+  ],
+  "configuracoes": [
+    {"chave": "whatsapp", "valor": "5571900000000"},
+    {"chave": "datas", "valor": ["2099-12-23", "2099-12-24"]},
+    {"chave": "horarios", "valor": ["09:00", "10:00"]},
+    {"chave": "pagamentos", "valor": ["Pix", "Dinheiro"]},
+    {"chave": "entrega_ativa", "valor": false},
+    {"chave": "retirada_endereco", "valor": "Loja de teste"},
+    {"chave": "modo_teste", "valor": false},
+    {"chave": "adiantamento_ativo", "valor": false}
+  ]
+}

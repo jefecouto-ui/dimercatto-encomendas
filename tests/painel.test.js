@@ -1,0 +1,61 @@
+// Testes do painel (admin.html) com login e Supabase simulados. Nenhum dado real de cliente.
+const { simularSupabase, afirmar } = require('./lib');
+const USUARIO = papel => ({ id: 'u-teste', aud: 'authenticated', role: 'authenticated', email: papel + '@teste.local', app_metadata: {}, user_metadata: {} });
+const VENDEDORES = [{ codigo: 'vendaa', nome: 'Vendedora A', ativo: true, grupo: '1' }, { codigo: 'vendab', nome: 'Vendedora B', ativo: true, grupo: '2' }];
+const pedido = (id, vend, atend, total) => ({ id, numero: 'NAT-' + String(id).padStart(4, '0'), cliente_nome: 'Cliente Teste ' + id, cliente_whatsapp: '71900000000', status: 'confirmado', data_desejada: '2099-12-24', horario: '10:00', modalidade: 'retirada', criado_em: new Date().toISOString(), origem: 'site', total_centavos: total, vendedor: vend, atendente_nome: atend, atendente_em: atend ? new Date().toISOString() : null, adiantamento_centavos: 0, excluido_em: null, pedido_itens: [], pedido_historico: [], cadastros_novos: null });
+const PEDIDOS = [pedido(901, 'vendaa', 'Vendedora A', 26990), pedido(902, null, null, 12000)];
+
+async function abrirPainel(page, base, papel, opts = {}) {
+  const user = USUARIO(papel);
+  await page.addInitScript(([user, exp]) => {
+    localStorage.setItem('sb-bovgohsmmvehqmkevsih-auth-token', JSON.stringify({ access_token: 'teste', refresh_token: 'teste', token_type: 'bearer', expires_in: 3600, expires_at: exp, user }));
+  }, [user, Math.floor(Date.now() / 1000) + 3600]);
+  const estado = { expirou: false, rpc: [] };
+  await simularSupabase(page, [
+    ['/auth/v1/user', user],
+    ['/rpc/', (u, req) => { estado.rpc.push({ u, corpo: req.postData() }); return { json: u.includes('definir_vendedor_pedido') ? { vendedor: 'vendab' } : {} }; }],
+    ['/equipe', [{ email: user.email, nome: 'Pessoa Teste', papel }]],
+    ['/vendedores', VENDEDORES],
+    ['/pedidos', u => (estado.expirou && u.includes('id=gt')) ? { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } } : { json: opts.pedidos || PEDIDOS }],
+  ]);
+  await page.goto(base + '/admin.html');
+  await page.waitForSelector('.pedido', { timeout: 10000 });
+  return estado;
+}
+module.exports = {
+  'pedidos aparecem com o vendedor (comissão)': async ({ page, base }) => {
+    await abrirPainel(page, base, 'admin');
+    const c1 = page.locator('.pedido', { hasText: 'NAT-0901' }), c2 = page.locator('.pedido', { hasText: 'NAT-0902' });
+    afirmar(/vendedor:\s*Vendedora A/.test(await c1.innerText()), 'NAT-0901 deveria mostrar "vendedor: Vendedora A"');
+    afirmar(await c2.locator('.sem-vend').count() === 1, 'NAT-0902 deveria mostrar "sem vendedor"');
+  },
+  'admin troca o vendedor do pedido': async ({ page, base }) => {
+    const est = await abrirPainel(page, base, 'admin');
+    await page.locator('[data-vendped="902"]').click();
+    await page.waitForSelector('#dlgVendPed[open]');
+    afirmar(await page.locator('#dlgVendPed [data-cod]').count() >= 2, 'a lista de vendedoras não apareceu');
+    await page.locator('#dlgVendPed [data-cod="vendab"]').click();
+    await page.waitForTimeout(400);
+    afirmar(est.rpc.some(r => r.u.includes('definir_vendedor_pedido') && /"p_codigo":"vendab"/.test(r.corpo || '')), 'a troca não chamou definir_vendedor_pedido com a vendedora escolhida');
+  },
+  'atendente não vê o botão de trocar vendedor': async ({ page, base }) => {
+    await abrirPainel(page, base, 'atendente');
+    afirmar(await page.locator('[data-vendped]').count() === 0, 'atendente não deveria ver o botão de vendedor');
+  },
+  'sessão expirada mostra o aviso': async ({ page, base }) => {
+    const est = await abrirPainel(page, base, 'admin');
+    est.expirou = true;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForSelector('#alertaSessao', { timeout: 5000 });
+  },
+  'financeiro abre e conta só pedidos com vendedor': async ({ page, base }) => {
+    await abrirPainel(page, base, 'admin');
+    await page.locator('[data-aba="financeiro"]').first().click();
+    await page.waitForSelector('text=Por vendedor', { timeout: 8000 });
+    const linha = page.locator('.fin-vend tbody tr', { hasText: 'Vendedora A' }).first();
+    afirmar(await linha.count() === 1, 'Vendedora A não aparece em Por vendedor');
+    afirmar(/\b1\b/.test(await linha.innerText()), 'Vendedora A deveria ter 1 pedido');
+    const larg = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    afirmar(larg <= 1, 'o Financeiro rola para o lado (' + larg + 'px)');
+  }
+};

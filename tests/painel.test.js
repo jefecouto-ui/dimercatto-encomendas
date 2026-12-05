@@ -57,5 +57,19 @@ module.exports = {
     afirmar(/\b1\b/.test(await linha.innerText()), 'Vendedora A deveria ter 1 pedido');
     const larg = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     afirmar(larg <= 1, 'o Financeiro rola para o lado (' + larg + 'px)');
+  },
+  'exporta o TXT do ERP no formato codigo;quantidade': async ({ page, base }) => {
+    const p = pedido(903, 'vendaa', 'Vendedora A', 20000);
+    p.cliente_nome = 'José Teste';
+    p.pedido_itens = [
+      { id: 1, codigo: '900001', opcao_codigo: null, quantidade: 2, nome: 'Kit Teste', unidade: 'un', subtotal_centavos: 90000 },
+      { id: 2, codigo: '900002', opcao_codigo: '900099', quantidade: 0.5, nome: 'Salgado Teste', unidade: 'kg', subtotal_centavos: 4500 }
+    ];
+    await abrirPainel(page, base, 'admin', { pedidos: [p] });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exportar="903"]').click()]);
+    const nome = dl.suggestedFilename();
+    afirmar(/^\d{8}-\d{6}-DELIVERY-JOSE\.txt$/.test(nome), 'nome do arquivo fora do padrão: ' + nome);
+    const fs = require('fs'); const txt = fs.readFileSync(await dl.path(), 'utf8');
+    afirmar(txt === '900001;2000\r\n900099;0500\r\n', 'conteúdo do TXT mudou: ' + JSON.stringify(txt));
   }
 };

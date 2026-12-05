@@ -1,0 +1,20 @@
+name: Segurança do banco (diária)
+# Todo dia, testa o banco real como um visitante sem login: os dados dos clientes
+# têm de continuar bloqueados. Só lê; não muda nada. Se algo ficar exposto, o GitHub avisa por e-mail.
+on:
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seguranca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testar acesso sem login
+        run: node tests/seguranca-producao.js

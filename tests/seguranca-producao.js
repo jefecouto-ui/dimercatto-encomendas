@@ -25,7 +25,7 @@ const recusado = s => s === 401 || s === 403;
   const escritas = [
     ['configuracoes', 'chave=eq.modo_teste', { chave: 'modo_teste' }],
     ['equipe', 'email=eq.ninguem@teste.invalid', { email: 'ninguem@teste.invalid' }],
-    ['pedidos', 'id=eq.-1', { id: -1 }]
+    ['pedidos', 'id=eq.-1', { observacoes: null }]
   ];
   for (const [t, filtro, corpo] of escritas) {
     const r = await fetch(`${U}/rest/v1/${t}?${filtro}`, { method: 'PATCH', headers: { ...H, Prefer: 'return=representation' }, body: JSON.stringify(corpo) });

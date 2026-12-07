@@ -143,9 +143,12 @@
   tr.tot-cat td{background:#FFF1E4;font-weight:800;border-top:2px solid var(--vinho)}
   .total-geral{margin-top:18px;border:2px solid var(--vinho);border-radius:14px;padding:12px 16px;background:#FFF7EF}
   .total-geral h3{margin:0 0 8px;color:var(--vinho);font-size:18px}
+  .cod-cel{display:none;color:#6B5A50;font-size:12px;font-weight:400}
+  @media (max-width:700px){ .tab-prod .c-cod, .tab-prod .c-nped, .tab-prod .c-prev{display:none} .tab-prod .cod-cel{display:block} .tab-prod th, .tab-prod td{padding-left:6px;padding-right:6px} .tab-prod th{font-size:11px} }
+  .pronto-ok{color:#2F7D4A;font-size:14px;white-space:nowrap}
   .total-geral .linhas{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:16px}
   .total-geral .linhas b{font-size:22px}
-  @media print{tr.tot-cat td{background:#eee!important;border-top:2px solid #000}.total-geral{border-color:#000;background:#fff}}
+  @media print{#prConteudo .pronto-ok{font-size:9pt}tr.tot-cat td{background:#eee!important;border-top:2px solid #000}.total-geral{border-color:#000;background:#fff}}
   .cab-setor{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:18px;color:var(--vinho);font-weight:700}
   .vazio{color:var(--suave);padding:20px 0;text-align:center}
   .faixa-prod{border:2px solid var(--vinho);border-radius:14px;padding:4px 14px 12px;margin:16px 0;break-inside:avoid-page}
@@ -469,6 +472,7 @@
     ["pronto","Pronto para retirada"],["saiu","Saiu para entrega"],["concluido","Concluído"],["cancelado","Cancelado"]
   ];
   var STATUS_PRODUCAO = ["confirmado","preparacao","pronto","saiu","concluido"];
+  var STATUS_FEITO = ["pronto","saiu","concluido"]; // já produzidos: abatem do "Falta produzir"
   var NOMES_ICONES = {cloche:"Prato servido",panela:"Panela",salada:"Salada",salgado:"Salgado",doce:"Doce / bolo",kit:"Cesta / kit",talheres:"Talheres"};
 
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
@@ -1613,7 +1617,7 @@
     h += '<div><label for="prAte">Até <span class="dica">deixe igual para um dia só</span></label><input type="date" id="prAte" value="' + esc(prAte) + '"></div>';
     h += '<button class="btn sec" type="button" id="prImprimir">Imprimir / PDF</button></div>';
     h += '<div id="prAtalhos" style="margin-bottom:10px"></div><div id="prDatas" style="margin-bottom:10px"></div>';
-    h += '<p class="dica" style="margin:0">Soma <strong>só os pedidos confirmados</strong> (Confirmado, Em preparação, Pronto, Saiu, Concluído). Os que estão aguardando confirmação aparecem na coluna "Previsão", fora do total.</p></div><div id="prConteudo" class="card"><p class="vazio">Carregando…</p></div>';
+    h += '<p class="dica" style="margin:0">Soma <strong>só os pedidos confirmados</strong>. <strong>Falta produzir</strong> = Confirmado e Em preparação; quando o pedido passa para Pronto, Saiu ou Concluído, ele sai do \"Falta produzir\" e vai para <strong>Já pronto</strong>. Os que estão aguardando confirmação aparecem na coluna "Previsão", fora do total.</p></div><div id="prConteudo" class="card"><p class="vazio">Carregando…</p></div>';
     main.innerHTML = h;
     document.getElementById("prDe").onchange = function(){ prDe = this.value; if (!prAte || prAte < prDe) { prAte = prDe; document.getElementById("prAte").value = prAte; } atualizarProducao(); };
     document.getElementById("prAte").onchange = function(){ prAte = this.value; if (prAte && prAte < prDe) { prDe = prAte; document.getElementById("prDe").value = prDe; } atualizarProducao(); };
@@ -1654,12 +1658,20 @@
   function somaPorUn(itens, campo){ var t = {}; itens.forEach(function(l){ if (l[campo]) t[l.unidade] = (t[l.unidade] || 0) + l[campo]; }); return t; }
   function txtSoma(t){ var ks = Object.keys(t).sort(function(a, b){ return ORDEM_UN.indexOf(a) - ORDEM_UN.indexOf(b); }); return ks.length ? ks.map(function(u){ return numBR(Math.round(t[u] * 1000) / 1000) + ' ' + unid(u); }).join(" + ") : '—'; }
   function blocoTotalGeral(pedidos, titulo){
-    var conf = 0, prev = 0, tc = {}, tp = {}, nConf = 0;
+    var tc = {}, tp = {}, tf = {}, tfz = {}, nConf = 0, nFeito = 0;
     pedidos.forEach(function(p){
-      var c = STATUS_PRODUCAO.indexOf(p.status) >= 0; if (c) nConf++;
-      (p.pedido_itens || []).forEach(function(i){ var q = Number(i.quantidade), alvo = c ? tc : tp; alvo[i.unidade] = (alvo[i.unidade] || 0) + q; });
+      var c = STATUS_PRODUCAO.indexOf(p.status) >= 0, f = STATUS_FEITO.indexOf(p.status) >= 0; if (c) nConf++; if (f) nFeito++;
+      (p.pedido_itens || []).forEach(function(i){
+        var q = Number(i.quantidade), u = i.unidade;
+        if (!c) { tp[u] = (tp[u] || 0) + q; return; }
+        tc[u] = (tc[u] || 0) + q;
+        if (f) tf[u] = (tf[u] || 0) + q; else tfz[u] = (tfz[u] || 0) + q;
+      });
     });
-    var h = '<div class="total-geral"><h3>' + esc(titulo) + '</h3><div class="linhas"><span>A produzir (' + nConf + ' pedido' + (nConf === 1 ? '' : 's') + ' confirmado' + (nConf === 1 ? '' : 's') + '): <b>' + txtSoma(tc) + '</b></span>';
+    var pl = function(n, a, b){ return n + ' ' + (n === 1 ? a : b); };
+    var h = '<div class="total-geral"><h3>' + esc(titulo) + '</h3><div class="linhas"><span>Falta produzir: <b>' + txtSoma(tfz) + '</b></span>' +
+      '<span>Já pronto (' + pl(nFeito, 'pedido', 'pedidos') + '): <b style="font-size:17px">' + txtSoma(tf) + '</b></span>' +
+      '<span>Total confirmado (' + pl(nConf, 'pedido', 'pedidos') + '): <b style="font-size:17px">' + txtSoma(tc) + '</b></span>';
     if (Object.keys(tp).length) h += '<span>Previsão (aguardando): <b style="font-size:17px">' + txtSoma(tp) + '</b></span>';
     return h + '</div></div>';
   }
@@ -1669,31 +1681,33 @@
       var conf = STATUS_PRODUCAO.indexOf(p.status) >= 0;
       (p.pedido_itens || []).forEach(function(i){
         var k = i.codigo + "|" + i.unidade + "|" + (i.opcao || "");
-        if (!mapa[k]) { var prod = S.produtos.filter(function(x){ return x.codigo === i.codigo; })[0]; mapa[k] = {codigo:i.opcao_codigo || i.codigo, nome:i.opcao ? i.opcao + " (" + i.nome.replace(/ Di Mercatto/i, "") + ")" : i.nome, unidade:i.unidade, cat: prod ? prod.categoria_id : null, total:0, prev:0, uTot:0, uPrev:0, pedidos:[], obs:[], porDia:{}}; }
+        if (!mapa[k]) { var prod = S.produtos.filter(function(x){ return x.codigo === i.codigo; })[0]; mapa[k] = {codigo:i.opcao_codigo || i.codigo, nome:i.opcao ? i.opcao + " (" + i.nome.replace(/ Di Mercatto/i, "") + ")" : i.nome, unidade:i.unidade, cat: prod ? prod.categoria_id : null, total:0, prev:0, uTot:0, uPrev:0, feito:0, uFeito:0, falta:0, pedidos:[], obs:[], porDia:{}}; }
         var m = mapa[k], q = Number(i.quantidade);
         if (conf) {
           m.total += q; m.uTot += Number(i.unidades) || 0; var nm2 = String(p.cliente_nome || "").trim().split(/\s+/).slice(0, 2).join(" "); m.pedidos.push(p.numero + " (" + nm2 + ")"); if (i.observacao) m.obs.push(p.numero + " (" + nm2 + "): " + i.observacao);
           m.porDia[p.data_desejada] = (m.porDia[p.data_desejada] || 0) + q; diasVistos[p.data_desejada] = 1;
+          if (STATUS_FEITO.indexOf(p.status) >= 0) { m.feito += q; m.uFeito += Number(i.unidades) || 0; }
         } else { m.prev += q; m.uPrev += Number(i.unidades) || 0; }
       });
     });
-    var linhas = Object.keys(mapa).map(function(k){ return mapa[k]; });
+    var linhas = Object.keys(mapa).map(function(k){ var m = mapa[k]; m.falta = Math.round((m.total - m.feito) * 1000) / 1000; m.uFalta = m.uTot - m.uFeito; return m; });
     if (!linhas.length) return '';
+    var qtd = function(q, uq, un){ return q ? (uq ? numBR(uq) + ' un<div class="dica">≈ ' + numBR(Math.round(q * 1000) / 1000) + ' kg</div>' : numBR(q) + ' ' + unid(un)) : '—'; };
     var mostrarDias = mostrarDiasPermitido && Object.keys(diasVistos).length > 1, h = '';
     var grupos = S.categorias.map(function(c){ return {cat:c, itens: linhas.filter(function(l){ return l.cat === c.id; })}; });
     grupos.push({cat:{nome:"Outros", icone:"talheres"}, itens: linhas.filter(function(l){ return !catPorId(l.cat); })});
     grupos.forEach(function(g){
       if (!g.itens.length) return;
       g.itens.sort(function(a,b){ return a.nome.localeCompare(b.nome); });
-      h += '<div class="cab-setor"><span class="icone-cat">' + DM_svg(g.cat.icone, 22) + '</span>' + esc(g.cat.nome) + '</div><div class="tabela"><table><thead><tr><th>Código</th><th>Produto</th><th class="num">Total a produzir</th><th class="num">Nº pedidos</th><th class="num">Previsão (aguardando)</th></tr></thead><tbody>';
+      h += '<div class="cab-setor"><span class="icone-cat">' + DM_svg(g.cat.icone, 22) + '</span>' + esc(g.cat.nome) + '</div><div class="tabela"><table class="tab-prod"><thead><tr><th class="c-cod">Código</th><th>Produto</th><th class="num">Falta produzir</th><th class="num">Já pronto</th><th class="num">Total</th><th class="num c-nped">Nº pedidos</th><th class="num c-prev">Previsão (aguardando)</th></tr></thead><tbody>';
       g.itens.forEach(function(l){
-        h += '<tr><td>' + esc(l.codigo) + '</td><td><strong>' + esc(l.nome) + '</strong>';
+        h += '<tr><td class="c-cod">' + esc(l.codigo) + '</td><td><strong>' + esc(l.nome) + '</strong><span class="cod-cel">cód. ' + esc(l.codigo) + '</span>';
         if (mostrarDias && l.total) h += '<div class="dica">' + Object.keys(l.porDia).sort().map(function(d){ return esc(dataBR(d)) + ': ' + numBR(l.porDia[d]) + ' ' + unid(l.unidade); }).join(" · ") + '</div>';
         if (l.pedidos.length) h += '<details class="nao-imprimir"><summary class="dica">Pedidos</summary><div class="dica">' + esc(l.pedidos.join(", ")) + '</div></details>';
         if (l.obs.length) h += '<div class="dica">Obs.: ' + l.obs.map(esc).join(" · ") + '</div>';
-        h += '</td><td class="num" style="font-size:17px;font-weight:700">' + (l.total ? (l.uTot ? numBR(l.uTot) + ' un<div class="dica">≈ ' + numBR(Math.round(l.total * 1000) / 1000) + ' kg</div>' : numBR(l.total) + ' ' + unid(l.unidade)) : '—') + '</td><td class="num">' + (l.pedidos.length || '—') + '</td><td class="num">' + (l.prev ? (l.uPrev ? numBR(l.uPrev) + ' un (≈ ' + numBR(Math.round(l.prev * 1000) / 1000) + ' kg)' : numBR(l.prev) + ' ' + unid(l.unidade)) : '—') + '</td></tr>';
+        h += '</td><td class="num" style="font-size:17px;font-weight:700">' + (l.total && !l.falta ? '<span class="pronto-ok">✓ tudo pronto</span>' : qtd(l.falta, l.uFalta, l.unidade)) + '</td><td class="num">' + qtd(l.feito, l.uFeito, l.unidade) + '</td><td class="num">' + qtd(l.total, l.uTot, l.unidade) + '</td><td class="num c-nped">' + (l.pedidos.length || '—') + '</td><td class="num c-prev">' + (l.prev ? (l.uPrev ? numBR(l.uPrev) + ' un (≈ ' + numBR(Math.round(l.prev * 1000) / 1000) + ' kg)' : numBR(l.prev) + ' ' + unid(l.unidade)) : '—') + '</td></tr>';
       });
-      var cols = '<td colspan="2">Total ' + esc(g.cat.nome) + '</td><td class="num" style="font-size:17px">' + txtSoma(somaPorUn(g.itens, "total")) + '</td><td class="num">' + (function(){ var u = {}; g.itens.forEach(function(l){ l.pedidos.forEach(function(n){ u[n] = 1; }); }); return Object.keys(u).length || '—'; })() + '</td><td class="num">' + txtSoma(somaPorUn(g.itens, "prev")) + '</td>';
+      var cols = '<td class="c-cod"></td><td>Total ' + esc(g.cat.nome) + '</td><td class="num" style="font-size:17px">' + txtSoma(somaPorUn(g.itens, "falta")) + '</td><td class="num">' + txtSoma(somaPorUn(g.itens, "feito")) + '</td><td class="num">' + txtSoma(somaPorUn(g.itens, "total")) + '</td><td class="num c-nped">' + (function(){ var u = {}; g.itens.forEach(function(l){ l.pedidos.forEach(function(n){ u[n] = 1; }); }); return Object.keys(u).length || '—'; })() + '</td><td class="num c-prev">' + txtSoma(somaPorUn(g.itens, "prev")) + '</td>';
       h += '</tbody><tfoot><tr class="tot-cat">' + cols + '</tr></tfoot></table></div>';
     });
     return h;

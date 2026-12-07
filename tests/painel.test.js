@@ -1,5 +1,6 @@
 // Testes do painel (admin.html) com login e Supabase simulados. Nenhum dado real de cliente.
-const { simularSupabase, afirmar } = require('./lib');
+const { simularSupabase, afirmar, fixture } = require('./lib');
+const LOJA = fixture('loja');
 const USUARIO = papel => ({ id: 'u-teste', aud: 'authenticated', role: 'authenticated', email: papel + '@teste.local', app_metadata: {}, user_metadata: {} });
 const VENDEDORES = [{ codigo: 'vendaa', nome: 'Vendedora A', ativo: true, grupo: '1' }, { codigo: 'vendab', nome: 'Vendedora B', ativo: true, grupo: '2' }];
 const pedido = (id, vend, atend, total) => ({ id, numero: 'NAT-' + String(id).padStart(4, '0'), cliente_nome: 'Cliente Teste ' + id, cliente_whatsapp: '71900000000', status: 'confirmado', data_desejada: '2099-12-24', horario: '10:00', modalidade: 'retirada', criado_em: new Date().toISOString(), origem: 'site', total_centavos: total, vendedor: vend, atendente_nome: atend, atendente_em: atend ? new Date().toISOString() : null, adiantamento_centavos: 0, excluido_em: null, pedido_itens: [], pedido_historico: [], cadastros_novos: null });
@@ -16,6 +17,9 @@ async function abrirPainel(page, base, papel, opts = {}) {
     ['/rpc/', (u, req) => { estado.rpc.push({ u, corpo: req.postData() }); return { json: u.includes('definir_vendedor_pedido') ? { vendedor: 'vendab' } : {} }; }],
     ['/equipe', [{ email: user.email, nome: 'Pessoa Teste', papel }]],
     ['/vendedores', VENDEDORES],
+    ['/produtos_fornecedor', []],
+    ['/produtos', LOJA.produtos],
+    ['/categorias', LOJA.categorias],
     ['/pedidos', u => (estado.expirou && u.includes('id=gt')) ? { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } } : { json: opts.pedidos || PEDIDOS }],
   ]);
   await page.goto(base + '/admin.html');
@@ -71,5 +75,20 @@ module.exports = {
     afirmar(/^\d{8}-\d{6}-DELIVERY-JOSE\.txt$/.test(nome), 'nome do arquivo fora do padrão: ' + nome);
     const fs = require('fs'); const txt = fs.readFileSync(await dl.path(), 'utf8');
     afirmar(txt === '900001;2000\r\n900099;0500\r\n', 'conteúdo do TXT mudou: ' + JSON.stringify(txt));
+  },
+  'ordem de produção abate o que já está pronto': async ({ page, base, viewport }) => {
+    const ped = (id, status, q) => Object.assign(pedido(id, 'vendaa', 'Vendedora A', 1000), { status, data_desejada: '2099-12-23', horario: '09:00',
+      pedido_itens: [{ codigo: '900001', nome: 'Kit Teste Ceia 6 pessoas', unidade: 'un', quantidade: q, unidades: null, opcao: null, opcao_codigo: null, observacao: null, produto_id: 1 }] });
+    await abrirPainel(page, base, 'admin', { pedidos: [ped(911, 'confirmado', 2), ped(912, 'pronto', 3), ped(913, 'concluido', 1), ped(914, 'aguardando', 5)] });
+    await page.locator('[data-aba="producao"]').first().click();
+    await page.waitForSelector('#prPorHora', { timeout: 8000 });
+    await page.uncheck('#prPorHora').catch(() => {});
+    await page.waitForTimeout(300);
+    const linha = page.locator('#prConteudo tbody tr', { hasText: 'Kit Teste Ceia' }).first();
+    const cel = (await linha.locator('td').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
+    afirmar(/^2 un/.test(cel[2]) && /^4 un/.test(cel[3]) && /^6 un/.test(cel[4]) && /^5 un/.test(cel[6]), 'colunas Falta/Já pronto/Total/Previsão erradas: ' + JSON.stringify(cel));
+    const tot = await page.innerText('.total-geral');
+    afirmar(/Falta produzir:\s*2 un/.test(tot) && /Já pronto \(2 pedidos\):\s*4 un/.test(tot), 'total geral sem o abatimento: ' + tot.replace(/\s+/g, ' '));
+    if (process.env.PREVIA) await page.screenshot({ path: __dirname + '/previa-producao-' + viewport + '.png', fullPage: true });
   }
 };

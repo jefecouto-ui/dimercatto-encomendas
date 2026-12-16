@@ -332,6 +332,24 @@
   .btn-wpp{background:#1E7B45}
   .btn-sec{min-height:56px;border:2px solid var(--vinho);border-radius:16px;background:#fff;color:var(--vinho);font-weight:700;font-size:18px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
   .espaco-barra{height:96px}
+  /* menu fixo embaixo (app) — só no celular */
+  .abas{position:fixed;left:0;right:0;bottom:0;z-index:31;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border-top:1px solid var(--borda);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 14px rgba(0,0,0,.06)}
+  .abas button,.abas a{border:0;background:transparent;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:11.5px;font-weight:600;color:#7a6a62;text-decoration:none;cursor:pointer;position:relative}
+  .abas .ativa{color:#6B1424}
+  .abas .ativa::before{content:"";position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#B8913A}
+  .abas .bolha{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#A83D2F;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  body.com-abas .barra{bottom:calc(70px + env(safe-area-inset-bottom))}
+  body.com-abas .espaco-barra{height:166px}
+  body.com-abas .instalar{bottom:calc(70px + env(safe-area-inset-bottom))}
+  .espaco-abas{height:72px}
+  body.tema-noite .abas{background:var(--card);border-top-color:var(--linha2)}
+  body.tema-noite .abas .ativa{color:var(--ouro)}
+  .meus-ped{display:flex;flex-direction:column;gap:10px}
+  .meu-ped{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;background:#fff;border:1px solid var(--borda);border-radius:var(--raio);text-decoration:none;color:inherit}
+  .meu-ped .mp-num{font-weight:700;white-space:nowrap}
+  .meu-ped .mp-sub{font-size:13px;color:#6b5a52}
+  .meu-ped .mp-st{flex:none;font-size:12px;font-weight:700;padding:5px 10px;border-radius:12px;color:#fff;background:#6B1424;white-space:nowrap}
+  .meu-ped .mp-st.ok{background:#2f6b3a}.meu-ped .mp-st.cinza{background:#8a7a72}
 
   /* Formulário */
   .painel{background:#fff;border:1px solid var(--borda);border-radius:var(--raio);padding:18px 16px;margin:16px 0}
@@ -404,7 +422,7 @@
     .barra-cat{margin:0;top:60px}
     .subs{margin:0 0 12px;padding:2px 0}
     .lateral{display:block;position:sticky;top:150px;background:#fff;border:1px solid var(--borda);border-radius:var(--raio);padding:18px;margin-top:28px;max-height:calc(100vh - 170px);overflow:auto}
-    .barra,.espaco-barra{display:none!important}
+    .barra,.espaco-barra,.abas,.espaco-abas{display:none!important}
     .cat-btn:hover,.btn-sec:hover{background:var(--creme)}
     .btn-add:hover,.btn-principal:not(:disabled):hover{filter:brightness(.92)}
   }
@@ -709,6 +727,14 @@
 <div id="instalar" class="instalar" hidden><div class="instalar-ic"><img src="img/loja-192.png" alt=""></div><div class="instalar-tx"><b>Adicione a loja na tela do seu celular</b><span id="instalarComo">Para pedir de novo com um toque, sem procurar o link.</span></div><div class="instalar-bt"><button type="button" class="btn-principal" id="btnInstalar">Instalar</button><button type="button" class="instalar-x" id="btnInstalarNao" aria-label="Agora não">Agora não</button></div></div>
 <footer class="rodape">Di Mercatto · Graça, Salvador — BA<br>Prefere ajuda? <a href="#" id="linkAjudaRodape" target="_blank" rel="noopener">Fale com a gente pelo WhatsApp</a></footer>
 <div class="espaco-barra" id="espacoBarra" hidden></div>
+<div class="espaco-abas" id="espacoAbas" hidden></div>
+<nav class="abas" id="abas" aria-label="Menu" hidden>
+  <button type="button" data-aba="inicio"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+  <button type="button" data-aba="cardapio"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Cardápio</button>
+  <button type="button" data-aba="pedidos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Pedidos</button>
+  <button type="button" data-aba="sacola"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Sacola<b class="bolha" id="abasQtd" hidden>0</b></button>
+  <a href="#" id="abaAjuda" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>Ajuda</a>
+</nav>
 
 <div class="barra" id="barra" hidden>
   <div class="wrap">
@@ -1070,12 +1096,13 @@
       var ajuda = linkWhats(temaDia() ? "Olá! Gostaria de ajuda para fazer um pedido." : "Olá! Gostaria de ajuda para fazer uma encomenda.");
       document.getElementById("btnAjuda").href = ajuda;
       document.getElementById("linkAjudaRodape").href = ajuda;
+      document.getElementById("abaAjuda").href = ajuda;
       document.getElementById("faixaTeste").hidden = !estado.config.modo_teste;
       document.getElementById("faixaBalcao").hidden = !BALCAO;
       if (temaDia()) document.title = "Di Mercatto — " + (estado.config.dia_titulo || "Peça online");
       else if (estado.config.campanha_titulo) document.title = "Encomendas — " + estado.config.campanha_titulo;
       var mh = location.hash.match(/^#categoria-(\d+)$/); if (mh) estado.cat = +mh[1];
-      irPara(1, true);
+      irPara(location.hash === "#pedidos" && !BALCAO ? 5 : 1, true);
       perguntarSacolaGuardada();
     }).catch(function(){
       document.getElementById("app").innerHTML = '<div class="msg-erro">Não conseguimos carregar o cardápio agora. Verifique sua internet e tente novamente.</div><div class="acoes"><button class="btn-principal" onclick="location.reload()">Tentar de novo</button></div>';
@@ -1086,7 +1113,7 @@
   function irPara(n, semRolar){
     estado.etapa = n;
     document.getElementById("app").className = n === 1 ? "wrap" : "wrap etapa-form";
-    document.querySelector("nav.etapas").hidden = (n === 1 && estado.guia == null);
+    document.querySelector("nav.etapas").hidden = (n === 1 && estado.guia == null) || n === 5;
     [1,2,3].forEach(function(i){
       var li = document.getElementById("et"+i);
       li.className = i === n ? "atual" : (i < n ? "feita" : "");
@@ -1096,7 +1123,9 @@
     if (n === 2) telaDados();
     if (n === 3) telaConferir();
     if (n === 4) telaFinal();
+    if (n === 5) telaMeusPedidos();
     atualizarBarra();
+    atualizarAbas();
     if (!semRolar) window.scrollTo(0,0);
   }
 
@@ -1110,6 +1139,8 @@
   }
   window.addEventListener("hashchange", function(){
     var m = location.hash.match(/^#categoria-(\d+)$/), id = m ? +m[1] : null;
+    if (location.hash === "#pedidos") { if (estado.etapa !== 5) irPara(5); return; }
+    if (estado.etapa === 5) { estado.cat = id; estado.sub = null; estado.guia = null; irPara(1); return; }
     if (estado.etapa === 1 && id !== estado.cat) { estado.cat = id; estado.sub = null; estado.guia = null; irPara(1); }
   });
   window.addEventListener("popstate", function(){
@@ -1379,7 +1410,9 @@
   /* ---------- barra inferior ---------- */
   function atualizarBarra(){
     var barra = document.getElementById("barra"), t = totais();
+    var qa = document.getElementById("abasQtd"); if (qa) { qa.textContent = t.n; qa.hidden = !t.n; }
     var mostrar = (estado.etapa === 1);
+    var semBarraVazia = mostrar && !BALCAO && !t.n; // com o menu de baixo, a sacola vazia já está no menu
     var lat = document.getElementById("lateral");
     if (lat && mostrar && !(lat.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) {
       var hl = '<h2>Seu pedido</h2>';
@@ -1391,8 +1424,8 @@
       hl += '<button class="btn-principal" type="button" id="lateralBtn"' + (t.n ? '' : ' disabled') + '>Continuar →</button>';
       lat.innerHTML = hl;
     }
-    barra.hidden = !mostrar; document.getElementById("espacoBarra").hidden = !mostrar;
-    document.body.classList.toggle("com-barra", !!mostrar);
+    barra.hidden = !mostrar || semBarraVazia; document.getElementById("espacoBarra").hidden = !mostrar || semBarraVazia;
+    document.body.classList.toggle("com-barra", !!mostrar && !semBarraVazia);
     if (sacolaAberta()) { if (mostrar) desenharSacola(); else fecharSacola(); }
     if (!mostrar) return;
     var btn = document.getElementById("barraBtn"), bq = document.getElementById("barraQtd");
@@ -1866,6 +1899,7 @@
       visita = null; try { localStorage.removeItem(CHAVE_VISITA); } catch(e){}
       guardar();
       try { sessionStorage.setItem("dm_ultimo_pedido", JSON.stringify(r)); } catch(e){}
+      if (!BALCAO) guardarMeuPedido(r, d);
       irPara(4);
     }).catch(function(e){
       enviando = false;
@@ -1876,6 +1910,55 @@
       document.getElementById("erroEnvio").innerHTML = '<div class="msg-erro" role="alert">' + esc(amigavel) + (estado.cupom && /cupom/i.test(amigavel) ? ' <button type="button" class="btn-cupom" id="btnTirarCupom">Remover o cupom e continuar</button>' : '') + '</div>';
       var btc = document.getElementById("btnTirarCupom"); if (btc) btc.onclick = function(){ tirarCupom(); telaConferir(); };
     });
+  }
+
+  /* ---------- app: menu fixo embaixo e Meus pedidos (guardados neste aparelho) ---------- */
+  var CHAVE_MEUS = "dm_meus_pedidos";
+  function meusPedidos(){ try { var l = JSON.parse(localStorage.getItem(CHAVE_MEUS) || "[]"); return Array.isArray(l) ? l : []; } catch(e){ return []; } }
+  function guardarMeuPedido(r, d){
+    if (!r || !r.token) return;
+    var l = meusPedidos().filter(function(x){ return x.token !== r.token; });
+    l.unshift({ numero: r.numero, token: r.token, total: r.total_centavos, estimado: !!r.total_estimado, data: d.data || null, horario: d.horario || null, modalidade: d.modalidade || "retirada", em: Date.now() });
+    try { localStorage.setItem(CHAVE_MEUS, JSON.stringify(l.slice(0, 20))); } catch(e){}
+  }
+  var ST_PED = { aguardando: "Recebido", confirmado: "Confirmado", preparacao: "Em preparação", pronto: "Pronto", saiu: "Saiu para entrega", concluido: "Concluído", cancelado: "Cancelado" };
+  function dataBR(iso){ if (!iso) return ""; var p = String(iso).split("-"); return p.length === 3 ? p[2] + "/" + p[1] : iso; }
+  function telaMeusPedidos(){
+    var l = meusPedidos(), h = '<h1 class="titulo-etapa">Meus pedidos</h1>';
+    if (!l.length) {
+      h += '<div class="painel" style="text-align:center"><p style="margin:0 0 6px;font-weight:700">Você ainda não fez pedidos neste aparelho</p><p style="margin:0 0 14px">Os pedidos que você enviar por aqui aparecem nesta tela para você acompanhar.</p><button type="button" class="btn-principal" data-aba="cardapio">Ver o cardápio</button></div>';
+      document.getElementById("app").innerHTML = h; return;
+    }
+    h += '<div class="meus-ped">';
+    l.forEach(function(x, i){
+      var quando = (x.modalidade === "entrega" ? "Entrega" : "Retirada") + (x.data ? " " + dataBR(x.data) : "") + (x.horario ? ", " + esc(x.horario) : "");
+      h += '<a class="meu-ped" href="' + esc(linkAcompanhar(x.token)) + '" target="_blank" rel="noopener"><span><span class="mp-num">' + esc(x.numero) + '</span><br><span class="mp-sub">' + esc(quando) + '</span><br><span class="mp-sub">' + reais(x.total || 0) + (x.estimado ? ' (estimado)' : '') + '</span></span><span class="mp-st cinza" id="mpst-' + i + '">…</span></a>';
+    });
+    h += '</div><p class="aviso" style="margin-top:14px">Os pedidos ficam guardados neste aparelho. Toque em um pedido para ver as etapas.</p>';
+    document.getElementById("app").innerHTML = h;
+    l.slice(0, 10).forEach(function(x, i){
+      api("rpc/acompanhar_pedido", { method: "POST", body: { p_token: x.token } }).then(function(p){
+        var el = document.getElementById("mpst-" + i); if (!el) return;
+        var st = p && p.status; el.textContent = ST_PED[st] || "Ver";
+        el.className = "mp-st" + (st === "concluido" ? " ok" : (st === "cancelado" ? " cinza" : ""));
+      }).catch(function(){ var el = document.getElementById("mpst-" + i); if (el) el.textContent = "Ver"; });
+    });
+  }
+  function atualizarAbas(){
+    var nav = document.getElementById("abas"); if (!nav) return;
+    var mostrar = !BALCAO && (estado.etapa === 1 || estado.etapa === 5);
+    nav.hidden = !mostrar; document.getElementById("espacoAbas").hidden = !mostrar || estado.etapa === 1;
+    document.body.classList.toggle("com-abas", mostrar);
+    if (!mostrar) return;
+    var ativa = estado.etapa === 5 ? "pedidos" : (estado.cat == null && estado.guia == null ? "inicio" : "cardapio");
+    nav.querySelectorAll("[data-aba]").forEach(function(b){ var a = b.dataset.aba === ativa; b.classList.toggle("ativa", a); if (a) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    var n = totais().n, q = document.getElementById("abasQtd"); q.textContent = n; q.hidden = !n;
+  }
+  function irAba(aba){
+    if (aba === "inicio") { if (location.hash) history.pushState(null, "", location.pathname + location.search); estado.cat = null; estado.sub = null; estado.guia = null; irPara(1); return; }
+    if (aba === "cardapio") { var cs = catsComProdutos(); if (estado.etapa === 1 && estado.cat != null) { window.scrollTo(0,0); return; } if (cs.length) abrirCategoria(cs[0].id); return; }
+    if (aba === "pedidos") { if (location.hash !== "#pedidos") location.hash = "#pedidos"; else irPara(5); return; }
+    if (aba === "sacola") { if (estado.etapa !== 1) irPara(1, true); abrirSacola(); }
   }
 
   /* ---------- etapa final ---------- */
@@ -1935,6 +2018,7 @@
   document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") document.getElementById("zoomFoto").hidden = true; });
   document.addEventListener("click", function(ev){
     var t = ev.target.closest("button, a"); if (!t) return;
+    if (t.dataset.aba) { ev.preventDefault(); irAba(t.dataset.aba); return; }
     if (t.dataset.escolher) { abrirOpcoes(t.dataset.escolher); return; }
     if (t.id === "opcFechar" || t.id === "opcOk" || t.id === "opcFundo") { fecharOpcoes(); return; }
     var ctrl = t.closest(".ctrl");

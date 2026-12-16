@@ -71,5 +71,7 @@ module.exports = {
     afirmar(d.itens.length === 1 && d.itens[0].codigo === '900001' && Number(d.itens[0].quantidade) === 1, 'itens errados no pedido: ' + JSON.stringify(d.itens));
     afirmar(d.data_desejada === '2099-12-23' && d.horario === '09:00' && d.pagamento === 'Pix', 'data, horário ou pagamento errados');
     afirmar(!('total_centavos' in d) && !('preco_centavos' in (d.itens[0] || {})), 'a loja não deve mandar preço nem total: quem calcula é o banco');
+    const meus = await page.evaluate(() => JSON.parse(localStorage.getItem('dm_meus_pedidos') || '[]'));
+    afirmar(meus.length === 1 && meus[0].numero === 'NAT-0999' && meus[0].token === 'tok-teste' && meus[0].data === '2099-12-23', 'o pedido deveria ficar guardado em Meus pedidos: ' + JSON.stringify(meus));
   }
 };

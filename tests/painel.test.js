@@ -92,3 +92,28 @@ module.exports = {
     if (process.env.PREVIA) await page.screenshot({ path: __dirname + '/previa-producao-' + viewport + '.png', fullPage: true });
   }
 };
+module.exports['mudar a situação abre o WhatsApp do cliente com a mensagem pronta'] = async ({ page, base }) => {
+  await page.context().route(/wa\.me/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>whatsapp</p>' }));
+  await abrirPainel(page, base, 'admin');
+  const [aba] = await Promise.all([page.waitForEvent('popup'), page.locator('select[data-status="901"]').selectOption('pronto')]);
+  await aba.waitForURL(/wa\.me/, { timeout: 8000 });
+  const u = new URL(aba.url()), txt = u.searchParams.get('text') || '';
+  afirmar(u.pathname === '/5571900000000', 'o WhatsApp abriu para o número errado: ' + u.pathname);
+  afirmar(/NAT-0901/.test(txt) && /pronto para retirada/.test(txt), 'a mensagem pronta não fala da nova situação: ' + txt);
+  await aba.close();
+};
+module.exports['se o navegador bloquear, aparece o botão para avisar o cliente'] = async ({ page, base }) => {
+  await page.context().route(/wa\.me/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>whatsapp</p>' }));
+  await page.addInitScript(() => { window.__abrir = window.open; var n = 0; window.open = function(){ return n++ === 0 ? null : window.__abrir.apply(window, arguments); }; });
+  await abrirPainel(page, base, 'admin');
+  await page.locator('select[data-status="901"]').selectOption('preparacao');
+  const barra = page.locator('#avisoZap');
+  await barra.waitFor({ state: 'visible', timeout: 5000 });
+  afirmar(/NAT-0901/.test(await barra.innerText()) && /Em preparação/i.test(await barra.innerText()), 'a barra deveria dizer o pedido e a nova situação: ' + await barra.innerText());
+  const caixa = await barra.boundingBox(), vw = page.viewportSize().width;
+  afirmar(caixa.x >= 0 && caixa.x + caixa.width <= vw + 1, 'a barra saiu da tela');
+  const [aba] = await Promise.all([page.waitForEvent('popup'), page.locator('#avisoZapBtn').click()]);
+  await aba.waitForURL(/wa\.me/, { timeout: 8000 });
+  afirmar(/em preparação/.test(new URL(aba.url()).searchParams.get('text') || ''), 'a mensagem do botão não fala da nova situação');
+  await aba.close();
+};

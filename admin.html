@@ -275,6 +275,10 @@
   #dlgGerente input{width:100%}
   #dlgGerente .senha-oculta{-webkit-text-security:disc;text-security:disc;font-family:text-security-disc,inherit;letter-spacing:2px}
 .hora-sel{display:flex;align-items:center;gap:6px}.hora-sel select{flex:1;min-width:0}.hora-sel span{font-weight:800}
+  .aviso-zap{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;width:min(560px,calc(100% - 24px));background:#fff;border:1.5px solid #1F8A4C;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .aviso-zap p{margin:0;flex:1 1 220px;font-size:15px;line-height:1.35}
+  .aviso-zap .btn{background:#1F8A4C;border-color:#1F8A4C}
+  .aviso-zap .fechar{background:none;border:0;font-size:22px;line-height:1;color:var(--texto,#333);min-width:44px;min-height:44px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1197,9 +1201,16 @@
   function avisarCliente(p, btn){
     if (!p) return;
     var aba = window.open("", "_blank");
-    btn.disabled = true;
-    sb.from("pedido_versoes").select("itens,total_centavos,total_estimado").eq("pedido_id", p.id).order("versao").limit(1).then(function(r){
-      btn.disabled = false;
+    if (btn) btn.disabled = true;
+    linkAvisoCliente(p).then(function(url){
+      if (btn) btn.disabled = false;
+      if (!url) { if (aba) aba.close(); return; }
+      if (aba) aba.location.href = url; else location.href = url;
+    });
+  }
+  // monta o link do WhatsApp do cliente com a mensagem pronta da situação do pedido (nada é enviado sozinho)
+  function linkAvisoCliente(p){
+    return sb.from("pedido_versoes").select("itens,total_centavos,total_estimado").eq("pedido_id", p.id).order("versao").limit(1).then(function(r){
       var orig = r.data && r.data[0], nome = String(p.cliente_nome || "").split(" ")[0], L = [];
       var dt = dataBR(p.data_desejada) + (p.horario ? " — " + p.horario : "");
       var txt = {
@@ -1225,10 +1236,28 @@
         if (p.cliente_ok_versao !== p.versao) L.push("Por favor, confira e toque em \"Estou de acordo\" no link abaixo.");
       }
       if (p.token) { L.push(""); L.push("Acompanhe seu pedido: " + linkAcompanhar(p.token)); }
-      var num = soDig(p.cliente_whatsapp); if (num.length <= 11) num = "55" + num;
-      var url = "https://wa.me/" + num + "?text=" + encodeURIComponent(L.join("\n"));
-      if (aba) aba.location.href = url; else location.href = url;
+      var num = soDig(p.cliente_whatsapp); if (!num) return null; if (num.length <= 11) num = "55" + num;
+      return "https://wa.me/" + num + "?text=" + encodeURIComponent(L.join("\n"));
     });
+  }
+  // barra com o botão de avisar, quando o WhatsApp não pôde abrir sozinho (navegador bloqueou ou autorização do gerente)
+  function mostrarAvisoZap(id, st, bloqueado){
+    var velho = document.getElementById("avisoZap"); if (velho) velho.remove();
+    var p = ultimosPedidos.filter(function(x){ return x.id === id; })[0]; if (!p) return;
+    var rot = (STATUS.filter(function(s){ return s[0] === st; })[0] || [st, st])[1];
+    var d = document.createElement("div"); d.id = "avisoZap"; d.className = "aviso-zap"; d.setAttribute("role", "status");
+    d.innerHTML = '<p>' + (bloqueado ? 'O navegador não deixou abrir o WhatsApp sozinho. ' : '') + 'Pedido <b>' + esc(p.numero) + '</b> agora está <b>' + esc(rot) + '</b>.</p><button type="button" class="btn" id="avisoZapBtn">📲 Avisar ' + esc(String(p.cliente_nome || "o cliente").split(" ")[0]) + '</button><button type="button" class="fechar" id="avisoZapX" aria-label="Fechar">×</button>';
+    document.body.appendChild(d);
+    document.getElementById("avisoZapBtn").onclick = function(){ var q = ultimosPedidos.filter(function(x){ return x.id === id; })[0] || p; d.remove(); avisarCliente(Object.assign({}, q, { status: st }), null); };
+    document.getElementById("avisoZapX").onclick = function(){ d.remove(); };
+    setTimeout(function(){ if (d.isConnected) d.remove(); }, 60000);
+  }
+  // depois de mudar a situação: abre o WhatsApp do cliente com a mensagem pronta; a atendente só aperta Enviar
+  function avisarAposStatus(id, st, aba){
+    var p = ultimosPedidos.filter(function(x){ return x.id === id; })[0];
+    if (!p || !p.cliente_whatsapp) { if (aba) aba.close(); return; }
+    if (!aba) { mostrarAvisoZap(id, st, true); return; }
+    linkAvisoCliente(Object.assign({}, p, { status: st })).then(function(url){ if (!url) { aba.close(); return; } aba.location.href = url; });
   }
   /* ---------- Edição de pedido ---------- */
   var dlgE = document.getElementById("dlgPedido"), pedEdit = null, itensEdit = [], precosAtualizados = false;
@@ -1513,6 +1542,7 @@
         if (cli !== sb) cli.auth.signOut();
         if (r.error) { alert(erroTxt(r.error)); carregarPedidos(); return; }
         carregarPedidos();
+        if (acao === "status" && st && st !== "aguardando" && p.cliente_whatsapp) mostrarAvisoZap(id, st, false);
       });
     };
     if (ehGerente()) return executar(sb);
@@ -1602,8 +1632,12 @@
     if (precisaGerente(pp, st)) { sel.disabled = true; acaoGerente(id, "status", st); return; }
     if (st === "cancelado" && ehGerente() && !confirm("Cancelar o pedido " + (pp ? pp.numero : "") + "?")) { carregarPedidos(); return; }
     sel.disabled = true;
+    // abre a aba já no toque (o navegador bloqueia janela aberta depois); o WhatsApp entra quando a situação estiver salva
+    var avisa = st !== "aguardando" && pp && !!pp.cliente_whatsapp, aba = avisa ? window.open("", "_blank") : null;
+    if (aba) try { aba.document.title = "Abrindo o WhatsApp…"; aba.document.body.innerHTML = '<p style="font:18px sans-serif;padding:24px">Abrindo o WhatsApp do cliente…</p>'; } catch(e){}
     sb.from("pedidos").update({status: st}).eq("id", id).select("id").then(function(r){
-      if (r.error || !r.data || !r.data.length) { alert("Não foi possível mudar a situação: " + erroTxt(r.error || "sem permissão")); sel.disabled = false; return; }
+      if (r.error || !r.data || !r.data.length) { if (aba) aba.close(); alert("Não foi possível mudar a situação: " + erroTxt(r.error || "sem permissão")); sel.disabled = false; return; }
+      if (avisa) avisarAposStatus(id, st, aba);
       return sb.from("pedido_historico").insert({pedido_id:id, status:st, por:S.usuario.email}).then(function(){ carregarPedidos(); });
     });
   }

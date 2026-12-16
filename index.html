@@ -342,6 +342,28 @@
   body.com-abas .espaco-barra{height:166px}
   body.com-abas .instalar{bottom:calc(70px + env(safe-area-inset-bottom))}
   .espaco-abas{height:72px}
+  /* tela do produto (folha) */
+  .ver-prod{all:unset;cursor:pointer;display:inline}
+  .ver-prod:focus-visible{outline:3px solid #B8913A;outline-offset:2px;border-radius:4px}
+  .produto .arte[data-verprod]{cursor:pointer}
+  #prodFolha{max-height:92vh}
+  .pf-foto{position:relative;margin:0 -16px 12px;height:230px;background:#F4E8D5;overflow:hidden}
+  .pf-foto img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+  .pf-foto .pf-icone{height:100%;display:flex;align-items:center;justify-content:center;color:#6B1424}
+  .pf-foto .pf-ilus{position:absolute;left:10px;bottom:8px;background:rgba(46,33,27,.75);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px}
+  .pf-foto .selo{position:absolute;top:10px;left:10px}
+  .pf-preco{font-size:22px;font-weight:800;color:var(--vinho);margin:0 0 4px}
+  .pf-preco small{font-size:14px;font-weight:600;color:var(--texto-suave)}
+  .pf-desc{margin:6px 0 0;font-size:16px;line-height:1.45}
+  .pf-qtd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 6px;padding:12px 0;border-top:1px solid var(--borda)}
+  .pf-qtd .pf-rot{font-weight:800}
+  .pf-qtd .ctrl{flex:0 0 210px;width:210px}
+  .pf-nota{margin:10px 0 0;font-size:14px;line-height:1.4;color:var(--texto-suave)}
+  .pf-obs label .dica{display:inline;margin-left:6px;font-weight:500}
+  .pf-obs label{display:block;font-weight:700;margin:8px 0 4px}
+  .pf-obs textarea{width:100%;min-height:64px;padding:10px 12px;border:1.5px solid var(--borda);border-radius:12px;font:inherit;font-size:16px;resize:vertical;background:#fff;color:inherit}
+  #prodFolha .folha-pe{grid-template-columns:1fr}
+  body.tema-noite .pf-foto{background:var(--card)}
   body.com-abas.com-barra .instalar{bottom:calc(166px + env(safe-area-inset-bottom))}
   body.com-abas.com-barra .toast-aviso{bottom:calc(176px + env(safe-area-inset-bottom))}
   body.tema-noite .abas{background:var(--card);border-top-color:var(--linha2)}
@@ -753,6 +775,12 @@
   <div class="folha-cab"><h2 id="opcTit">Escolha</h2><button type="button" class="folha-x" id="opcFechar" aria-label="Fechar">✕</button></div>
   <div class="folha-corpo" id="opcCorpo"></div>
   <div class="folha-pe"><button type="button" class="btn-principal" id="opcOk" style="flex:1">Pronto</button></div>
+</section>
+<div class="folha-fundo" id="prodFundo" hidden></div>
+<section class="folha" id="prodFolha" role="dialog" aria-modal="true" aria-labelledby="prodTit" hidden>
+  <div class="folha-cab"><h2 id="prodTit">Produto</h2><button type="button" class="folha-x" id="prodFechar" aria-label="Fechar">✕</button></div>
+  <div class="folha-corpo" id="prodCorpo"></div>
+  <div class="folha-pe"><button type="button" class="btn-principal" id="prodOk">Pronto</button></div>
 </section>
 <section class="folha" id="sacolaFolha" role="dialog" aria-modal="true" aria-labelledby="sacolaTit" hidden>
   <div class="folha-cab"><h2 id="sacolaTit">Sua sacola</h2><button type="button" class="folha-x" id="sacolaFechar" aria-label="Fechar">✕</button></div>
@@ -1272,8 +1300,8 @@
   function linhaLista(p){ // visualização em lista (cardápio de papel)
     var it = estado.carrinho[p.codigo];
     var h = '<article class="produto linha' + (p.foto_url ? ' com-mini' : '') + (it && it.q ? ' no-pedido' : '') + (p.esgotado ? ' esgotado' : '') + '" id="p-' + esc(p.codigo) + '" data-cod="' + esc(p.codigo) + '">';
-    if (p.foto_url) h += '<div class="arte com-foto l-mini" title="Ver foto"><img src="' + esc(p.foto_url) + '" alt="" loading="lazy"></div>';
-    h += '<div class="l-info"><h3>' + esc(p.nome) + '</h3>' + (p.descricao ? '<p class="desc">' + esc(p.descricao) + '</p>' : '') + '<div class="l-preco">' + reais(p.preco_centavos) + '<small>' + (p.unidade === "kg" ? ' o kg' : ' ' + precoUnTxt(p.unidade)) + '</small>' + (porUn(p) && p.minimo > 1 ? '<span class="l-un">mínimo ' + numBR(p.minimo) + ' unidades</span>' : (pesoLivre(p) ? '<span class="l-un">mínimo ' + kg3(p.minimo) + ' kg</span>' : '')) + '</div></div>';
+    if (p.foto_url) h += '<div class="arte com-foto l-mini" data-verprod="' + esc(p.codigo) + '" title="Ver o produto"><img src="' + esc(p.foto_url) + '" alt="" loading="lazy"></div>';
+    h += '<div class="l-info"><h3><button type="button" class="ver-prod" data-verprod="' + esc(p.codigo) + '">' + esc(p.nome) + '</button></h3>' + (p.descricao ? '<p class="desc">' + esc(p.descricao) + '</p>' : '') + '<div class="l-preco">' + reais(p.preco_centavos) + '<small>' + (p.unidade === "kg" ? ' o kg' : ' ' + precoUnTxt(p.unidade)) + '</small>' + (porUn(p) && p.minimo > 1 ? '<span class="l-un">mínimo ' + numBR(p.minimo) + ' unidades</span>' : (pesoLivre(p) ? '<span class="l-un">mínimo ' + kg3(p.minimo) + ' kg</span>' : '')) + '</div></div>';
     h += '<div class="ctrl" data-codigo="' + esc(p.codigo) + '">' + controle(p, it) + '</div>';
     return h + '</article>';
   }
@@ -1289,8 +1317,8 @@
   function cartao(p, noCarrossel){
     var it = temOpcoes(p) ? {q: qtdNoCarrinho(p.codigo)} : estado.carrinho[p.codigo], cor = corCat(p.categoria_id);
     var h = '<article class="produto' + (ehKit(p) ? ' kit' : '') + (it && it.q ? ' no-pedido' : '') + (p.esgotado ? ' esgotado' : '') + '" ' + (noCarrossel ? '' : 'id="p-' + esc(p.codigo) + '" ') + 'data-cod="' + esc(p.codigo) + '" data-busca="' + esc(normal(p.nome + ' ' + (p.descricao || ''))) + '">';
-    h += '<div class="arte a' + cor + (p.foto_url ? ' com-foto' : '') + '">' + (p.foto_url ? '<img src="' + esc(p.foto_url) + '" alt="" loading="lazy">' : DM_svg(iconeCat(p.categoria_id), noCarrossel ? 64 : 48)) + (p.selo && !p.esgotado ? '<span class="selo">' + esc(p.selo) + '</span>' : '') + (p.esgotado ? '<span class="tarja">ESGOTADO</span>' : '') + '</div>';
-    h += '<div class="corpo"><h3>' + esc(p.nome) + '</h3>';
+    h += '<div class="arte a' + cor + (p.foto_url ? ' com-foto' : '') + '" data-verprod="' + esc(p.codigo) + '">' + (p.foto_url ? '<img src="' + esc(p.foto_url) + '" alt="" loading="lazy">' : DM_svg(iconeCat(p.categoria_id), noCarrossel ? 64 : 48)) + (p.selo && !p.esgotado ? '<span class="selo">' + esc(p.selo) + '</span>' : '') + (p.esgotado ? '<span class="tarja">ESGOTADO</span>' : '') + '</div>';
+    h += '<div class="corpo"><h3><button type="button" class="ver-prod" data-verprod="' + esc(p.codigo) + '">' + esc(p.nome) + '</button></h3>';
     if (p.descricao) h += '<p class="desc">' + esc(p.descricao) + '</p>';
     h += '<div class="preco">' + reais(p.preco_centavos) + ' <small>' + precoUnTxt(p.unidade) + '</small></div>';
     h += compoHtml(p);
@@ -1328,6 +1356,7 @@
     else if (acao === "mais" && !it.q) it.q = p.minimo;
     else if (acao === "mais") { var nq = arred(it.q + p.incremento); if (p.maximo == null || nq <= p.maximo) it.q = nq; }
     else if (acao === "menos") { var mq = arred(it.q - p.incremento); it.q = mq < p.minimo ? 0 : mq; }
+    if (it.q > 0 && !it.obs && obsPend[codigo]) { it.obs = obsPend[codigo]; delete obsPend[codigo]; }
     if (it.q > 0) estado.carrinho[codigo] = it; else delete estado.carrinho[codigo];
     guardar();
     var origem = document.activeElement && document.activeElement.closest ? document.activeElement.closest(".ctrl") : null;
@@ -1342,6 +1371,53 @@
     if (opDe(codigo)) atualizarResumoOpc(p);
     atualizarBarra();
   }
+  /* ---------- tela do produto (app, etapa 2) ---------- */
+  var obsPend = {}, prodAtual = null;
+  function catDe(p){ return estado.categorias.filter(function(c){ return c.id === p.categoria_id; })[0] || null; }
+  function prodAberto(){ return !document.getElementById("prodFolha").hidden; }
+  function corpoProduto(p){
+    var c = catDe(p), it = temOpcoes(p) ? {q: qtdNoCarrinho(p.codigo)} : estado.carrinho[p.codigo], h = '<div class="pf-foto">';
+    if (p.foto_url) h += '<img src="' + esc(p.foto_url) + '" alt="' + esc(p.nome) + '">';
+    else if (c && c.foto_url) h += '<img src="' + esc(c.foto_url) + '" alt="' + esc(c.nome) + '"><span class="pf-ilus">Foto ilustrativa: ' + esc(c.nome) + '</span>';
+    else h += '<div class="pf-icone">' + DM_svg(iconeCat(p.categoria_id), 72) + '</div>';
+    if (p.selo && !p.esgotado) h += '<span class="selo">' + esc(p.selo) + '</span>';
+    h += '</div>';
+    h += '<p class="pf-preco">' + reais(p.preco_centavos) + ' <small>' + precoUnTxt(p.unidade) + '</small></p>';
+    if (porUn(p)) h += '<div class="un-peso">≈ ' + reais(subtotal(p, 1)) + ' a unidade · ' + esc(numBR(Number(p.peso_unidade_g))) + ' g</div>';
+    if (p.descricao) h += '<p class="pf-desc">' + esc(p.descricao) + '</p>';
+    h += compoHtml(p);
+    var notas = [];
+    if (p.minimo > 0 && !((p.unidade !== "kg" || porUn(p)) && p.minimo === 1)) notas.push("Mínimo: " + qtdProd(p, p.minimo));
+    if (ehEstimado(p)) notas.push("Valor final confirmado na pesagem (±" + variacaoPct() + "%)");
+    if (notas.length) h += '<p class="pf-nota">' + esc(notas.join(" · ")) + '</p>';
+    if (c && c.aviso) h += '<div class="aviso-cat" role="note"><span aria-hidden="true">⚖️</span> ' + esc(c.aviso) + '</div>';
+    h += '<div class="pf-qtd"><span class="pf-rot">Quantidade</span><div class="ctrl" data-codigo="' + esc(p.codigo) + '">' + controle(p, it) + '</div></div>';
+    if (!temOpcoes(p) && !p.esgotado) {
+      var ob = (estado.carrinho[p.codigo] && estado.carrinho[p.codigo].obs) || obsPend[p.codigo] || "";
+      h += '<div class="pf-obs"><label for="pfObs">Observação <span class="dica">Opcional</span></label><textarea id="pfObs" maxlength="300" data-obsprod="' + esc(p.codigo) + '" placeholder="Ex.: cortar em fatias">' + esc(ob) + '</textarea></div>';
+    }
+    return h;
+  }
+  function abrirProduto(cod){
+    var p = produtoPorCodigo(cod); if (!p) return; prodAtual = p;
+    document.getElementById("prodTit").textContent = p.nome;
+    document.getElementById("prodCorpo").innerHTML = corpoProduto(p);
+    document.getElementById("prodCorpo").scrollTop = 0;
+    document.getElementById("prodFolha").hidden = false; document.getElementById("prodFundo").hidden = false;
+    document.body.classList.add("folha-aberta");
+    try { history.pushState({ dmProd: 1 }, "", location.href); } catch(e){}
+    document.getElementById("prodFechar").focus();
+  }
+  function fecharProduto(peloVoltar){
+    if (!prodAberto()) return;
+    document.getElementById("prodFolha").hidden = true; document.getElementById("prodFundo").hidden = true;
+    if (document.getElementById("sacolaFolha").hidden && document.getElementById("opcFolha").hidden) document.body.classList.remove("folha-aberta");
+    var p = prodAtual; prodAtual = null;
+    if (p) { var art = document.getElementById("p-" + p.codigo); if (art) { var b = art.querySelector(".ver-prod"); if (b) b.focus({ preventScroll: true }); } }
+    if (!peloVoltar && history.state && history.state.dmProd) history.back();
+  }
+  window.addEventListener("popstate", function(){ if (prodAberto()) fecharProduto(true); });
+
   /* ---------- escolha de opção (prato/sabor) ---------- */
   var opcAtual = null;
   function abrirOpcoes(cod){
@@ -2013,15 +2089,19 @@
   /* ---------- eventos ---------- */
   // foto ampliada ao tocar na imagem do produto
   document.addEventListener("click", function(ev){
-    var im = ev.target.closest(".arte.com-foto img"), z = document.getElementById("zoomFoto");
-    if (im) { var art = im.closest(".produto"), nm = art ? art.querySelector("h3") : null; document.getElementById("zoomImg").src = im.src; document.getElementById("zoomImg").alt = nm ? nm.textContent : ""; document.getElementById("zoomNome").textContent = nm ? nm.textContent : ""; z.hidden = false; document.getElementById("zoomFechar").focus(); return; }
+    var vp = ev.target.closest("[data-verprod]");
+    if (vp && !ev.target.closest(".ctrl")) { ev.preventDefault(); abrirProduto(vp.dataset.verprod); return; }
+    var im = ev.target.closest(".pf-foto img"), z = document.getElementById("zoomFoto");
+    if (im) { var nm = document.getElementById("prodTit"); document.getElementById("zoomImg").src = im.src; document.getElementById("zoomImg").alt = nm ? nm.textContent : ""; document.getElementById("zoomNome").textContent = nm ? nm.textContent : ""; z.hidden = false; document.getElementById("zoomFechar").focus(); return; }
     if (!z.hidden && (ev.target === z || ev.target.id === "zoomFechar")) z.hidden = true;
+    if (ev.target.id === "prodFundo") fecharProduto();
   });
-  document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") document.getElementById("zoomFoto").hidden = true; });
+  document.addEventListener("keydown", function(ev){ if (ev.key !== "Escape") return; var z = document.getElementById("zoomFoto"); if (!z.hidden) { z.hidden = true; return; } if (prodAberto()) fecharProduto(); });
   document.addEventListener("click", function(ev){
     var t = ev.target.closest("button, a"); if (!t) return;
     if (t.dataset.aba) { ev.preventDefault(); irAba(t.dataset.aba); return; }
-    if (t.dataset.escolher) { abrirOpcoes(t.dataset.escolher); return; }
+    if (t.id === "prodFechar" || t.id === "prodOk") { fecharProduto(); return; }
+    if (t.dataset.escolher) { if (prodAberto()) fecharProduto(); abrirOpcoes(t.dataset.escolher); return; }
     if (t.id === "opcFechar" || t.id === "opcOk" || t.id === "opcFundo") { fecharOpcoes(); return; }
     var ctrl = t.closest(".ctrl");
     if (ctrl && t.dataset.acao) { mudarQtd(ctrl.dataset.codigo, t.dataset.acao); return; }
@@ -2072,6 +2152,8 @@
   document.getElementById("sacolaFundo").addEventListener("click", fecharSacola);
   document.addEventListener("keydown", function(ev){ if (ev.key !== "Escape") return; if (!document.getElementById("opcFolha").hidden) fecharOpcoes(); else if (sacolaAberta()) fecharSacola(); });
   document.addEventListener("input", function(ev){
+    var ob = ev.target.closest && ev.target.closest("[data-obsprod]");
+    if (ob) { var ck = ob.dataset.obsprod, v = ob.value.slice(0, 300); if (estado.carrinho[ck]) { estado.carrinho[ck].obs = v; guardar(); } else obsPend[ck] = v; return; }
     if (ev.target.id === "fBusca") { filtrarBusca(ev.target.value); return; }
     if (ev.target.matches("input, textarea")) { ev.target.classList.remove("invalido"); ev.target.removeAttribute("aria-invalid"); }
     if (ev.target.id === "fHoraH" || ev.target.id === "fHoraM") { ["fHoraH","fHoraM"].forEach(function(id){ var c = document.getElementById(id); if (c) { c.classList.remove("invalido"); c.removeAttribute("aria-invalid"); } }); var eh = document.getElementById("eHor"); if (eh) eh.hidden = true; }

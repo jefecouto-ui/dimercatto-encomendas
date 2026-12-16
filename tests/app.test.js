@@ -46,3 +46,29 @@ module.exports = {
     await page.waitForSelector('text=Kit Teste Ceia 6 pessoas', { timeout: 8000 });
   }
 };
+module.exports['tela do produto: abre, adiciona, guarda observação e fecha'] = async ({ page, base }) => {
+  await abrir(page, base);
+  await page.locator('.cat-tile', { hasText: 'Kits de Ceia' }).first().click();
+  await page.waitForSelector('text=Kit Teste Ceia 6 pessoas', { timeout: 8000 });
+  await page.locator('.ver-prod', { hasText: 'Kit Teste Ceia 6 pessoas' }).first().click();
+  const folha = page.locator('#prodFolha');
+  await folha.waitFor({ state: 'visible', timeout: 5000 });
+  afirmar((await page.locator('#prodTit').textContent()).includes('Kit Teste Ceia 6 pessoas'), 'a tela do produto mostrou outro nome');
+  afirmar(/450,00/.test(await page.locator('#prodCorpo .pf-preco').textContent()), 'preço errado na tela do produto');
+  await page.locator('#prodCorpo [data-acao="mais"]').click();
+  await page.locator('#pfObs').fill('Cortar em fatias');
+  const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem('dm_encomenda_v1') || '{}'));
+  const itens = salvo.carrinho || {};
+  afirmar(itens['900001'] && itens['900001'].q === 1 && itens['900001'].obs === 'Cortar em fatias', 'o item ou a observação não foram guardados: ' + JSON.stringify(itens));
+  await page.locator('#prodOk').click();
+  await folha.waitFor({ state: 'hidden', timeout: 5000 });
+  afirmar((await page.locator('#p-900001 .ctrl').textContent()).includes('1'), 'o cartão deveria mostrar 1 no pedido');
+  await page.locator('.ver-prod', { hasText: 'Kit Teste Ceia 6 pessoas' }).first().click();
+  await folha.waitFor({ state: 'visible', timeout: 5000 });
+  afirmar(await page.locator('#pfObs').inputValue() === 'Cortar em fatias', 'a observação deveria aparecer de novo');
+  await page.goBack();
+  await folha.waitFor({ state: 'hidden', timeout: 5000 });
+  afirmar(await page.locator('text=Kit Teste Ceia 6 pessoas').count() > 0, 'voltar deveria fechar só a tela do produto');
+  const larg = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  afirmar(larg <= 1, 'a página rola para o lado (' + larg + 'px)');
+};

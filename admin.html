@@ -1205,7 +1205,7 @@
     linkAvisoCliente(p).then(function(url){
       if (btn) btn.disabled = false;
       if (!url) { if (aba) aba.close(); return; }
-      if (aba) aba.location.href = url; else location.href = url;
+      if (aba) { aba.opener = null; aba.location.href = url; } else location.href = url;
     });
   }
   // monta o link do WhatsApp do cliente com a mensagem pronta da situação do pedido (nada é enviado sozinho)
@@ -1257,7 +1257,8 @@
     var p = ultimosPedidos.filter(function(x){ return x.id === id; })[0];
     if (!p || !p.cliente_whatsapp) { if (aba) aba.close(); return; }
     if (!aba) { mostrarAvisoZap(id, st, true); return; }
-    linkAvisoCliente(Object.assign({}, p, { status: st })).then(function(url){ if (!url) { aba.close(); return; } aba.location.href = url; });
+    linkAvisoCliente(Object.assign({}, p, { status: st })).then(function(url){ if (!url) { aba.close(); return; } aba.opener = null; aba.location.href = url; })
+      .catch(function(){ aba.close(); mostrarAvisoZap(id, st, true); });
   }
   /* ---------- Edição de pedido ---------- */
   var dlgE = document.getElementById("dlgPedido"), pedEdit = null, itensEdit = [], precosAtualizados = false;
@@ -1536,6 +1537,7 @@
   }
   function acaoGerente(id, acao, st, extra){
     extra = extra || {};
+    if (acao === "status") { var zv = document.getElementById("avisoZap"); if (zv) zv.remove(); }
     var p = ultimosPedidos.concat(lixeiraPedidos).filter(function(x){ return x.id === id; })[0] || {};
     var executar = function(cli){
       return cli.rpc("gerente_acao", { p_pedido_id: id, p_acao: acao, p_status: st || null, p_motivo: (extra.motivo || "").trim() || null, p_solicitante: (S.usuario && S.usuario.email) || null }).then(function(r){
@@ -1628,6 +1630,7 @@
     });
   }
   function mudarStatus(id, st, sel){
+    var zv = document.getElementById("avisoZap"); if (zv) zv.remove(); // barra antiga falaria de uma situação velha
     var pp = ultimosPedidos.filter(function(x){ return x.id === id; })[0];
     if (precisaGerente(pp, st)) { sel.disabled = true; acaoGerente(id, "status", st); return; }
     if (st === "cancelado" && ehGerente() && !confirm("Cancelar o pedido " + (pp ? pp.numero : "") + "?")) { carregarPedidos(); return; }

@@ -15,6 +15,7 @@ module.exports = {
     if (viewport === 'computador') { afirmar(!(await menu.isVisible()), 'o menu de baixo não deve aparecer no computador'); return; }
     afirmar(await menu.isVisible(), 'o menu de baixo não apareceu no celular');
     afirmar(await page.locator('#abas [data-aba="inicio"].ativa').count() === 1, 'Início deveria estar marcado');
+    afirmar(await page.locator('#espacoAbas').isVisible(), 'com a sacola vazia, o fim da página precisa de espaço para o menu');
     await page.locator('#abas [data-aba="cardapio"]').click();
     await page.waitForSelector('text=Kit Teste Ceia 6 pessoas', { timeout: 8000 });
     afirmar(await page.locator('#abas [data-aba="cardapio"].ativa').count() === 1, 'Cardápio deveria estar marcado');
@@ -27,6 +28,10 @@ module.exports = {
     await page.waitForSelector('.mp-st:has-text("Confirmado")', { timeout: 8000 });
     afirmar(/acompanhar\.html\?c=a{32}/.test(await page.locator('.meu-ped').first().getAttribute('href')), 'o pedido deveria abrir o acompanhamento');
     afirmar(await page.locator('#barra').isHidden(), 'a barra do pedido não deve aparecer em Meus pedidos');
+    await page.locator('#abas [data-aba="sacola"]').click(); await page.waitForTimeout(300);
+    afirmar(!/#pedidos/.test(page.url()), 'ao abrir a sacola, o endereço não deve continuar em #pedidos');
+    afirmar(await page.locator('.meus-ped').count() === 0, 'a sacola deveria abrir sobre o cardápio');
+    await page.keyboard.press('Escape'); await page.locator('#abas [data-aba="pedidos"]').click({ force: true }); await page.waitForSelector('.meus-ped', { timeout: 8000 });
     await page.goBack(); await page.waitForTimeout(300);
     afirmar(await page.locator('.meus-ped').count() === 0, 'voltar deveria sair de Meus pedidos');
     const larg = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

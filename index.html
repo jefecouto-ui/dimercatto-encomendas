@@ -342,6 +342,8 @@
   body.com-abas .espaco-barra{height:166px}
   body.com-abas .instalar{bottom:calc(70px + env(safe-area-inset-bottom))}
   .espaco-abas{height:72px}
+  body.com-abas.com-barra .instalar{bottom:calc(166px + env(safe-area-inset-bottom))}
+  body.com-abas.com-barra .toast-aviso{bottom:calc(176px + env(safe-area-inset-bottom))}
   body.tema-noite .abas{background:var(--card);border-top-color:var(--linha2)}
   body.tema-noite .abas .ativa{color:var(--ouro)}
   .meus-ped{display:flex;flex-direction:column;gap:10px}
@@ -1139,7 +1141,7 @@
   }
   window.addEventListener("hashchange", function(){
     var m = location.hash.match(/^#categoria-(\d+)$/), id = m ? +m[1] : null;
-    if (location.hash === "#pedidos") { if (estado.etapa !== 5) irPara(5); return; }
+    if (location.hash === "#pedidos" && !BALCAO) { if (estado.etapa !== 5) irPara(5); return; }
     if (estado.etapa === 5) { estado.cat = id; estado.sub = null; estado.guia = null; irPara(1); return; }
     if (estado.etapa === 1 && id !== estado.cat) { estado.cat = id; estado.sub = null; estado.guia = null; irPara(1); }
   });
@@ -1947,7 +1949,7 @@
   function atualizarAbas(){
     var nav = document.getElementById("abas"); if (!nav) return;
     var mostrar = !BALCAO && (estado.etapa === 1 || estado.etapa === 5);
-    nav.hidden = !mostrar; document.getElementById("espacoAbas").hidden = !mostrar || estado.etapa === 1;
+    nav.hidden = !mostrar; document.getElementById("espacoAbas").hidden = !mostrar || !document.getElementById("barra").hidden;
     document.body.classList.toggle("com-abas", mostrar);
     if (!mostrar) return;
     var ativa = estado.etapa === 5 ? "pedidos" : (estado.cat == null && estado.guia == null ? "inicio" : "cardapio");
@@ -1958,7 +1960,7 @@
     if (aba === "inicio") { if (location.hash) history.pushState(null, "", location.pathname + location.search); estado.cat = null; estado.sub = null; estado.guia = null; irPara(1); return; }
     if (aba === "cardapio") { var cs = catsComProdutos(); if (estado.etapa === 1 && estado.cat != null) { window.scrollTo(0,0); return; } if (cs.length) abrirCategoria(cs[0].id); return; }
     if (aba === "pedidos") { if (location.hash !== "#pedidos") location.hash = "#pedidos"; else irPara(5); return; }
-    if (aba === "sacola") { if (estado.etapa !== 1) irPara(1, true); abrirSacola(); }
+    if (aba === "sacola") { if (location.hash === "#pedidos") history.replaceState(null, "", location.pathname + location.search); if (estado.etapa !== 1) irPara(1, true); abrirSacola(); }
   }
 
   /* ---------- etapa final ---------- */

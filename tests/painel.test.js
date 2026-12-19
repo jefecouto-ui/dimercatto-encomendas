@@ -20,7 +20,7 @@ async function abrirPainel(page, base, papel, opts = {}) {
     ['/produtos_fornecedor', []],
     ['/produtos', LOJA.produtos],
     ['/categorias', LOJA.categorias],
-    ['/pedidos', u => (estado.expirou && u.includes('id=gt')) ? { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } } : { json: opts.pedidos || PEDIDOS }],
+    ['/pedidos', u => { estado.urls = (estado.urls || []).concat(u); if (estado.expirou && u.includes('id=gt')) return { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } }; const v = decodeURIComponent(u).match(/vendedor=(eq\.[a-z]+|is\.null)/); let ps = opts.pedidos || PEDIDOS; if (v) ps = ps.filter(p => v[1] === 'is.null' ? !p.vendedor : p.vendedor === v[1].slice(3)); return { json: ps }; }],
   ]);
   await page.goto(base + '/admin.html');
   await page.waitForSelector('.pedido', { timeout: 10000 });
@@ -116,4 +116,17 @@ module.exports['se o navegador bloquear, aparece o botão para avisar o cliente'
   await aba.waitForURL(/wa\.me/, { timeout: 8000 });
   afirmar(/em preparação/.test(new URL(aba.url()).searchParams.get('text') || ''), 'a mensagem do botão não fala da nova situação');
   await aba.close();
+};
+module.exports['filtro de vendedor vale para a lista e para a impressão'] = async ({ page, base }) => {
+  const est = await abrirPainel(page, base, 'admin');
+  await page.selectOption('#fVend', 'vendaa');
+  await page.waitForFunction(() => /Imprimir os 1 pedido/.test((document.querySelector('#imprimirTodos') || {}).innerText || ''));
+  afirmar(/pedido\(s\).*vendedor: Vendedora A/.test(await page.innerText('#listaPedidos .dica')), 'o resumo da lista não diz o vendedor filtrado');
+  afirmar(est.urls.some(u => decodeURIComponent(u).includes('vendedor=eq.vendaa')), 'a busca não filtrou pelo vendedor');
+  afirmar(await page.locator('#listaPedidos .pedido').count() === 1, 'deveria listar só o pedido da Vendedora A');
+  afirmar(/Imprimir os 1 pedido/.test(await page.innerText('#imprimirTodos')), 'o botão de imprimir não acompanhou o filtro');
+  await page.selectOption('#fVend', '__sem');
+  await page.waitForFunction(() => /vendedor: sem vendedor/.test((document.querySelector('#listaPedidos .dica') || {}).innerText || ''));
+  afirmar(est.urls.some(u => decodeURIComponent(u).includes('vendedor=is.null')), 'o filtro "Sem vendedor" não funcionou');
+  afirmar(await page.locator('#listaPedidos .pedido').count() === 1 && /NAT-0902/.test(await page.innerText('#listaPedidos')), 'deveria listar só o pedido sem vendedor');
 };

@@ -115,3 +115,14 @@ module.exports['reabertura: antes de reabrir a sacola não é mexida'] = async (
   await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2099-12-24T08:00')]]);
   afirmar(await itensNaSacola(page) === 1, 'sacola foi apagada antes da reabertura');
 };
+module.exports['balcão: pedido novo não traz endereço, data nem pagamento do cliente anterior'] = async ({ page, base }) => {
+  await page.addInitScript(() => { window.__manterSacola = true; localStorage.setItem('dm_encomenda_v1', JSON.stringify({ carrinho: { '900001': { q: 1 } }, dados: { nome: 'Cliente Anterior', whatsapp: '71900000000', cep: '40000000', rua: 'Rua Anterior', numero: '10', bairro: 'Bairro Anterior', pagamento: 'Pix', observacoes: 'obs', data: '2099-12-24' }, salvo_em: Date.now() })); });
+  await abrir(page, base, [], '?balcao=1');
+  await abrirCategoria(page, 'Kits de Ceia');
+  await page.locator('[data-acao="mais"]:visible, .btn-add:visible').first().click();
+  await page.locator('#barraBtn:visible, button:visible:has-text("Continuar")').first().click();
+  await page.waitForSelector('#fNome', { timeout: 8000 });
+  const vals = await page.evaluate(() => ['fNome', 'fRua', 'fNum', 'fBairro'].map(id => (document.getElementById(id) || {}).value || ''));
+  afirmar(vals.every(v => v === ''), 'dados do cliente anterior apareceram: ' + vals.join(' / '));
+  afirmar(await page.locator('.opcao.sel, [aria-pressed="true"]').filter({ hasText: 'Pix' }).count() === 0, 'pagamento do cliente anterior veio marcado');
+};

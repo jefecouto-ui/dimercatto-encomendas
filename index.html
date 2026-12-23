@@ -723,6 +723,27 @@
 .confirmo-preco{margin:12px 0 0;background:#fff;border:1.5px solid #E8A33D}
 .instalar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:2px solid var(--vinho,#6B1424);border-radius:16px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.18)}.instalar-ic img{width:48px;height:48px;border-radius:12px;display:block}.instalar-tx{flex:1;min-width:160px;display:flex;flex-direction:column;gap:2px;font-size:15px;line-height:1.3}.instalar-tx span{font-size:13.5px;color:var(--suave,#6b5d58)}.instalar-bt{display:flex;gap:8px;align-items:center;width:100%;justify-content:flex-end}.instalar-bt .btn-principal{padding:10px 18px;min-height:44px;font-size:16px}.instalar-x{background:none;border:0;font:inherit;font-size:15px;color:var(--suave,#6b5d58);text-decoration:underline;padding:10px;min-height:44px;cursor:pointer}body.com-barra .instalar{bottom:calc(92px + env(safe-area-inset-bottom))}
 .faixa-balcao{background:#E8F1FB;color:#123A63;border-bottom:2px solid #3A6EA5;text-align:center;padding:10px 14px;font-size:15px;line-height:1.35}
+
+  /* ===== Ajustes finos de design (23/12) ===== */
+  .etapas li{white-space:nowrap;font-size:14px}
+  @media (max-width:380px){ .etapas li{font-size:13px;gap:4px} .etapas .num{width:24px;height:24px;font-size:15px} }
+  .linha-item{flex-wrap:wrap}
+  .linha-item > div:first-child{flex:1;min-width:0}
+  .obs-item{flex-basis:100%}
+  .linha-item > .v{flex:none;text-align:right}
+  input[data-obs]{width:100%;box-sizing:border-box}
+  .duas-col{align-items:end}
+  footer.rodape a{color:var(--vinho);font-weight:700}
+  .grade-kits .kit .qtd{gap:10px}
+  .grade-kits .kit .qtd button{width:52px!important;height:46px!important;font-size:24px!important;border-radius:12px!important}
+  .grade-kits .kit .qtd .valor{font-size:19px}
+  @media (min-width:960px){ #instalar{display:none!important} }
+  @media (min-width:700px){
+    .lista-prod .l-info{display:grid!important;grid-template-columns:minmax(0,1fr) 250px;column-gap:16px;align-items:center}
+    .lista-prod .l-info h3{grid-column:1;grid-row:1}
+    .lista-prod .l-info .desc{grid-column:1;grid-row:2;margin-top:2px}
+    .lista-prod .l-preco{grid-column:2;grid-row:1/span 2;text-align:right}
+  }
 </style>
 </head>
 <body>
@@ -752,7 +773,7 @@
 </main>
 
 <div id="instalar" class="instalar" hidden><div class="instalar-ic"><img src="img/loja-192.png" alt=""></div><div class="instalar-tx"><b>Adicione a loja na tela do seu celular</b><span id="instalarComo">Para pedir de novo com um toque, sem procurar o link.</span></div><div class="instalar-bt"><button type="button" class="btn-principal" id="btnInstalar">Instalar</button><button type="button" class="instalar-x" id="btnInstalarNao" aria-label="Agora não">Agora não</button></div></div>
-<footer class="rodape">Di Mercatto · Graça, Salvador — BA<br>Prefere ajuda? <a href="#" id="linkAjudaRodape" target="_blank" rel="noopener">Fale com a gente pelo WhatsApp</a></footer>
+<footer class="rodape">Prefere ajuda? <a href="#" id="linkAjudaRodape" target="_blank" rel="noopener">Fale com a gente pelo WhatsApp</a></footer>
 <div class="espaco-barra" id="espacoBarra" hidden></div>
 <div class="espaco-abas" id="espacoAbas" hidden></div>
 <nav class="abas" id="abas" aria-label="Menu" hidden>
@@ -941,6 +962,7 @@
     marcarItemVisita();
     try { localStorage.setItem(CHAVE_CARRINHO, JSON.stringify({carrinho:estado.carrinho, dados:estado.dados, vendedor:estado.vendedor, vendedor_em:estado.vendedorEm || null, salvo_em: estado.configOk ? (estado.sacolaEm = Date.now()) : (estado.sacolaEm || 0)})); } catch(e){}
   }
+  function limparDadosCliente(){ var d = estado.dados; for (var k in d) d[k] = typeof d[k] === "boolean" ? false : (d[k] === null ? null : ""); d.frete = null; }
   function recuperar(){
     try {
       var s = JSON.parse(localStorage.getItem(CHAVE_CARRINHO) || "null");
@@ -1101,7 +1123,7 @@
     var p = new URLSearchParams(location.search);
     recuperar();
     if (p.get("v")) { estado.vendedor = p.get("v").slice(0,60); }
-    if (BALCAO) { estado.dados.nome = ""; estado.dados.whatsapp = ""; estado.dados.observacoes = ""; if (!p.get("v")) estado.vendedor = null; document.body.classList.add("modo-balcao"); }
+    if (BALCAO) { limparDadosCliente(); if (!p.get("v")) estado.vendedor = null; document.body.classList.add("modo-balcao"); }
     iniciarVisita();
     if (p.get("v")) { estado.vendedor = p.get("v").slice(0,60); estado.vendedorEm = Date.now(); guardar(); }
     Promise.all([
@@ -1548,7 +1570,7 @@
     var btn = document.getElementById("barraBtn"), bq = document.getElementById("barraQtd");
     bq.textContent = t.n; bq.hidden = !t.n;
     if (!t.n) {
-      document.getElementById("barraResumo").innerHTML = 'Nenhum produto escolhido<strong>' + reais(0) + '</strong>';
+      document.getElementById("barraResumo").innerHTML = 'Sacola vazia<strong>' + reais(0) + '</strong>';
       btn.disabled = true;
     } else {
       document.getElementById("barraResumo").innerHTML = t.n + (t.n === 1 ? " produto" : " produtos") + (t.estimado ? " · total estimado" : "") + '<strong>' + reais(t.total) + '</strong>';
@@ -1561,9 +1583,10 @@
     var h = "", t = totais();
     itensCarrinho().forEach(function(i, ix){
       h += '<div class="linha-item"><div><div class="n">' + esc(i.p.nome) + '</div>' + (i.op ? '<div class="q"><b>' + esc(i.op) + '</b></div>' : '') + '<div class="q">' + esc(qtdProd(i.p, i.q)) + ' × ' + reais(i.p.preco_centavos) + (porUn(i.p) ? '/kg' : '') + '</div>';
-      if (editavel) h += '<label class="campo" style="margin-top:8px;font-size:15px" for="obs-' + ix + '">Observação deste item <span class="dica">Opcional</span></label><input type="text" id="obs-' + ix + '" data-obs="' + esc(i.key) + '" maxlength="300" value="' + esc(i.obs) + '" placeholder="Ex.: cortar em fatias">';
+      var obsH = "";
+      if (editavel) obsH = '<div class="obs-item"><label class="campo" style="margin-top:4px;font-size:15px" for="obs-' + ix + '">Observação deste item <span class="dica">Opcional</span></label><input type="text" id="obs-' + ix + '" data-obs="' + esc(i.key) + '" maxlength="300" value="' + esc(i.obs) + '" placeholder="Ex.: cortar em fatias"></div>';
       else if (i.obs) h += '<div class="q">Obs.: ' + esc(i.obs) + '</div>';
-      h += '</div><div class="v">' + valorItemHTML(i.p, subtotal(i.p, i.q)) + (conferir ? '<button type="button" class="tirar-conf" data-tirarconf="' + esc(i.key) + '" aria-label="Excluir ' + esc(i.p.nome) + ' do pedido">' + LIXO + ' Excluir</button>' : '') + '</div></div>';
+      h += '</div><div class="v">' + valorItemHTML(i.p, subtotal(i.p, i.q)) + (conferir ? '<button type="button" class="tirar-conf" data-tirarconf="' + esc(i.key) + '" aria-label="Excluir ' + esc(i.p.nome) + ' do pedido">' + LIXO + ' Excluir</button>' : '') + '</div>' + obsH + '</div>';
     });
     h += linhaDesconto(t) + '<div class="total"><div>Total' + (t.estimado ? '<small>Estimado — confirmado após a pesagem' + (variacaoTxt(itensCarrinho()) ? '; ' + esc(variacaoTxt(itensCarrinho())) : '') + '</small>' : '') + '</div><div>' + reais(t.total) + '</div></div>';
     return h;
@@ -2012,7 +2035,7 @@
       if (r.cupom) tirarCupom(); // um uso por WhatsApp
 
       d.observacoes = ""; d.novo = false; d.cpf = ""; d.nasc = ""; d.cadCep = ""; d.cadRua = ""; d.cadNum = ""; d.cadComp = ""; d.cadBairro = ""; d.cadCidade = "";
-      if (BALCAO) { var vb = new URLSearchParams(location.search).get("v"); estado.vendedor = vb ? vb.slice(0,60) : null; estado.dados.nome = ""; estado.dados.whatsapp = ""; }
+      if (BALCAO) { var vb = new URLSearchParams(location.search).get("v"); estado.vendedor = vb ? vb.slice(0,60) : null; limparDadosCliente(); }
       else { estado.vendedor = null; estado.vendedorEm = null; }
       visita = null; try { localStorage.removeItem(CHAVE_VISITA); } catch(e){}
       guardar();

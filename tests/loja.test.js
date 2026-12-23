@@ -3,7 +3,7 @@ const { fixture, simularSupabase, afirmar } = require('./lib');
 const F = fixture('loja');
 const rotasLoja = extra => [...(extra || []), ['/categorias', F.categorias], ['/produtos', F.produtos], ['/configuracoes', F.configuracoes], ['/rpc/registrar_visita', {}]];
 async function abrir(page, base, extra, qs) {
-  await page.addInitScript(() => { try { localStorage.clear(); sessionStorage.clear(); sessionStorage.setItem('dm_sacola_ok', '1'); } catch (e) {} });
+  await page.addInitScript(() => { try { if (!window.__manterSacola) localStorage.clear(); sessionStorage.clear(); sessionStorage.setItem('dm_sacola_ok', '1'); } catch (e) {} });
   const ch = await simularSupabase(page, rotasLoja(extra));
   await page.goto(base + '/index.html' + (qs || ''));
   await page.waitForSelector('.cat-tile', { timeout: 10000 });
@@ -96,4 +96,22 @@ module.exports['prazo com hora: depois de reabrir volta a aceitar'] = async ({ p
   await page.locator('.cat-tile', { hasText: 'Salgados' }).first().click();
   await page.waitForSelector('text=Coxinha Teste (cento)', { timeout: 8000 });
   afirmar(await page.locator('.btn-add:visible, [data-acao="mais"]:visible').count() > 0, 'loja reaberta sem botão de adicionar');
+};
+const sacolaSalva = (page, salvoEm) => page.addInitScript(t => { window.__manterSacola = true; localStorage.setItem('dm_encomenda_v1', JSON.stringify({ carrinho: { '900001': { q: 1 } }, dados: { nome: 'Cliente Teste' }, salvo_em: t })); }, salvoEm);
+const itensNaSacola = page => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('dm_encomenda_v1') || '{}'); return Object.keys(s.carrinho || {}).length; });
+module.exports['reabertura: sacola guardada antes de reabrir começa vazia'] = async ({ page, base }) => {
+  await sacolaSalva(page, Date.UTC(2020, 11, 23, 15, 0));
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2020-12-24T08:00')]]);
+  afirmar(await itensNaSacola(page) === 0, 'sacola antiga não foi limpa na reabertura');
+  afirmar(await page.evaluate(() => JSON.parse(localStorage.getItem('dm_encomenda_v1')).dados.nome) === 'Cliente Teste', 'os dados do cliente não deveriam ser apagados');
+};
+module.exports['reabertura: sacola guardada depois de reabrir continua'] = async ({ page, base }) => {
+  await sacolaSalva(page, Date.UTC(2020, 11, 24, 12, 0));
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2020-12-24T08:00')]]);
+  afirmar(await itensNaSacola(page) === 1, 'sacola feita depois da reabertura foi apagada');
+};
+module.exports['reabertura: antes de reabrir a sacola não é mexida'] = async ({ page, base }) => {
+  await sacolaSalva(page, Date.UTC(2020, 11, 23, 15, 0));
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2099-12-24T08:00')]]);
+  afirmar(await itensNaSacola(page) === 1, 'sacola foi apagada antes da reabertura');
 };

@@ -939,16 +939,24 @@
   }
   function guardar(){
     marcarItemVisita();
-    try { localStorage.setItem(CHAVE_CARRINHO, JSON.stringify({carrinho:estado.carrinho, dados:estado.dados, vendedor:estado.vendedor, vendedor_em:estado.vendedorEm || null})); } catch(e){}
+    try { localStorage.setItem(CHAVE_CARRINHO, JSON.stringify({carrinho:estado.carrinho, dados:estado.dados, vendedor:estado.vendedor, vendedor_em:estado.vendedorEm || null, salvo_em: estado.configOk ? (estado.sacolaEm = Date.now()) : (estado.sacolaEm || 0)})); } catch(e){}
   }
   function recuperar(){
     try {
       var s = JSON.parse(localStorage.getItem(CHAVE_CARRINHO) || "null");
       if (s && s.carrinho) estado.carrinho = s.carrinho;
+      estado.sacolaEm = s && s.salvo_em ? +s.salvo_em : 0;
       if (s && s.dados) for (var k in estado.dados) if (s.dados[k] != null) estado.dados[k] = s.dados[k];
       // vendedor do link vale por 12 horas e só até o próximo pedido enviado
       if (s && s.vendedor && s.vendedor_em && Date.now() - s.vendedor_em < 12 * 3600 * 1000) { estado.vendedor = s.vendedor; estado.vendedorEm = s.vendedor_em; }
     } catch(e){}
+  }
+  // Na reabertura (prazo_reabre), sacolas guardadas antes dela começam vazias. Os dados do cliente ficam.
+  function limparSacolaAntiga(){
+    var r = reabre();
+    if (r == null || Date.now() < r || (estado.sacolaEm || 0) >= r || !Object.keys(estado.carrinho || {}).length) return;
+    estado.carrinho = {}; estado.sacolaEm = Date.now();
+    try { var s = JSON.parse(localStorage.getItem(CHAVE_CARRINHO) || "null") || {}; s.carrinho = {}; s.salvo_em = Date.now(); localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(s)); } catch(e){}
   }
   /* sacola guardada de outra visita: continuar ou começar novo */
   function perguntarSacolaGuardada(){
@@ -1107,6 +1115,7 @@
       var catsVisiveis = {}; estado.categorias.forEach(function(c){ catsVisiveis[c.id] = 1; });
       estado.produtos = estado.produtos.filter(function(p){ return p.categoria_id == null || catsVisiveis[p.categoria_id]; });
       r[2].forEach(function(c){ estado.config[c.chave] = c.valor; });
+      estado.configOk = true; limparSacolaAntiga();
       carregarWppVendedor();
       carregarCupom();
       // opção do painel: produto sem foto não aparece na loja

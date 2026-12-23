@@ -407,6 +407,9 @@
   .confirmo input{width:30px;height:30px;flex:none;accent-color:var(--vinho);margin:0}
   .aviso{background:#fff;border-left:5px solid var(--dourado);border-radius:10px;padding:12px 14px;font-size:17px;color:var(--texto)}
   .vazio{text-align:center;padding:40px 10px;color:var(--texto-suave)}
+  #avisoFechou{position:fixed;left:0;right:0;top:0;z-index:9999;padding:10px;background:rgba(0,0,0,.35)}
+  #avisoFechou .encerrado{max-width:640px;margin:0 auto;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+  #avisoFechou button{margin-top:10px}
   .encerrado{background:#fdecea;border:2px solid #c0392b;color:#7a1f16;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:16px;line-height:1.4}
   .encerrado strong{display:block;font-size:19px;margin-bottom:2px}
   body.loja-fechada .qtd, body.loja-fechada .btn-add, body.loja-fechada .barra, body.loja-fechada .lateral{display:none!important}
@@ -1213,6 +1216,18 @@
     return " Voltamos a receber pedidos " + dia + ", " + r[3] + "/" + r[2] + " às " + (+r[4]) + "h" + (r[5] === "00" ? "" : r[5]) + ".";
   }
   function horaTxt(){ var h = String(estado.config.prazo_hora || "").slice(0,5).split(":"); return h[1] === "00" ? (+h[0]) + "h" : (+h[0]) + "h" + h[1]; }
+  // Página aberta antes do prazo: avisa o cliente assim que a loja fecha, sem esperar ele tentar enviar
+  function vigiarPrazo(){
+    if (!encerrado() || document.getElementById("avisoFechou")) return;
+    document.body.classList.add("loja-fechada");
+    [].forEach.call(document.querySelectorAll(".chip"), function(c){ if (/ATÉ/.test(c.textContent)) c.textContent = "ENCOMENDAS ENCERRADAS"; });
+    var d = document.createElement("div"); d.id = "avisoFechou"; d.setAttribute("role", "alertdialog");
+    d.innerHTML = avisoEncerrado().replace('</div>', '<br><button type="button" class="btn-principal">Entendi</button></div>');
+    d.querySelector("button").onclick = function(){ d.remove(); };
+    document.body.appendChild(d);
+  }
+  setInterval(function(){ if (estado.configOk) vigiarPrazo(); }, 30000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden && estado.configOk) vigiarPrazo(); });
   function avisoEncerrado(){
     var p = String(estado.config.prazo_data).split("-");
     return '<div class="encerrado" role="alert"><strong>Encomendas encerradas</strong>Recebemos pedidos até ' + p[2] + '/' + p[1] + ' às ' + horaTxt() + '.' + (reabreTxt() || ' Obrigado pela preferência! Para falar com a loja, use o WhatsApp.') + '</div>';

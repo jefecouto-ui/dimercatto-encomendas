@@ -115,3 +115,16 @@ module.exports['reabertura: antes de reabrir a sacola não é mexida'] = async (
   await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2099-12-24T08:00')]]);
   afirmar(await itensNaSacola(page) === 1, 'sacola foi apagada antes da reabertura');
 };
+module.exports['prazo com hora: página aberta antes do prazo avisa quando fecha'] = async ({ page, base }) => {
+  await page.clock.install({ time: new Date('2026-12-23T14:59:00Z') }); // 11:59 na Bahia
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2026-12-23', '12:00', '2026-12-24T08:00')]]);
+  afirmar(await page.locator('#avisoFechou').count() === 0, 'avisou antes da hora');
+  await page.clock.fastForward('02:00');
+  await page.waitForSelector('#avisoFechou', { timeout: 5000 });
+  afirmar(/quinta, 24\/12 às 8h/.test(await page.locator('#avisoFechou').innerText()), 'aviso não diz quando reabre');
+  afirmar(await page.evaluate(() => document.body.classList.contains('loja-fechada')), 'botões de adicionar não sumiram');
+  afirmar(await page.locator('.chip', { hasText: 'ÚLTIMO DIA' }).count() === 0, 'selo de último dia continuou depois de fechar');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/fechou-' + page.viewportSize().width + '.png' });
+  await page.locator('#avisoFechou button').click();
+  afirmar(await page.locator('#avisoFechou').count() === 0, 'botão Entendi não fechou o aviso');
+};

@@ -130,3 +130,15 @@ module.exports['filtro de vendedor vale para a lista e para a impressão'] = asy
   afirmar(est.urls.some(u => decodeURIComponent(u).includes('vendedor=is.null')), 'o filtro "Sem vendedor" não funcionou');
   afirmar(await page.locator('#listaPedidos .pedido').count() === 1 && /NAT-0902/.test(await page.innerText('#listaPedidos')), 'deveria listar só o pedido sem vendedor');
 };
+module.exports['configurações: prazo com hora e reabertura'] = async ({ page, base }) => {
+  await abrirPainel(page, base, 'admin');
+  await page.locator('[data-aba="config"], [data-aba="configuracoes"]').first().click();
+  await page.waitForSelector('#cfgPrazoHora', { timeout: 8000 });
+  afirmar(await page.locator('#cfgReabre').count() === 1, 'campo de reabertura não apareceu');
+  await page.locator('#cfgPrazoHora').scrollIntoViewIfNeeded();
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/cfg-' + page.viewportSize().width + '.png' });
+  await page.fill('#cfgWpp', '55' + '7199' + '8761234'); await page.fill('#cfgAntec', '1'); await page.fill('#cfgPrazoData', '2099-12-23'); await page.fill('#cfgPrazoHora', '12:00'); await page.fill('#cfgReabre', '2099-12-23T10:00');
+  await page.locator('button:has-text("Salvar configurações"), #cfgSalvar').first().click();
+  await page.waitForSelector('.msg.erro', { timeout: 5000 });
+  afirmar(/depois da data e hora limite/.test(await page.locator('.msg.erro').first().innerText()), 'não avisou que a reabertura é antes do prazo');
+};

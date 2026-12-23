@@ -75,3 +75,25 @@ module.exports = {
     afirmar(meus.length === 1 && meus[0].numero === 'NAT-0999' && meus[0].token === 'tok-teste' && meus[0].data === '2099-12-23', 'o pedido deveria ficar guardado em Meus pedidos: ' + JSON.stringify(meus));
   }
 };
+const cfgPrazo = (data, hora, reabre) => F.configuracoes.filter(c => !/^prazo_/.test(c.chave)).concat([{ chave: 'prazo_data', valor: data }, { chave: 'prazo_hora', valor: hora }, { chave: 'prazo_reabre', valor: reabre || '' }]);
+module.exports['prazo com hora: antes do prazo mostra a hora no aviso'] = async ({ page, base }) => {
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2099-12-23', '12:00')]]);
+  afirmar(await page.locator('.encerrado').count() === 0, 'loja apareceu encerrada antes do prazo');
+  afirmar(await page.locator('.chip', { hasText: 'ÀS 12H' }).count() === 1, 'aviso de prazo não mostra a hora');
+};
+module.exports['prazo com hora: depois do prazo encerra e bloqueia o envio'] = async ({ page, base }) => {
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2099-12-24T08:00')]]);
+  const av = page.locator('.encerrado');
+  afirmar(await av.count() === 1, 'aviso de encomendas encerradas não apareceu');
+  afirmar(/quinta, 24\/12 às 8h/.test(await av.innerText()), 'aviso não diz quando reabre');
+  await page.locator('.cat-tile', { hasText: 'Salgados' }).first().click();
+  await page.waitForSelector('text=Coxinha Teste (cento)', { timeout: 8000 });
+  afirmar(await page.locator('.btn-add:visible, [data-acao="mais"]:visible').count() === 0, 'com a loja encerrada ainda dá para adicionar produtos');
+};
+module.exports['prazo com hora: depois de reabrir volta a aceitar'] = async ({ page, base }) => {
+  await abrir(page, base, [['/configuracoes', cfgPrazo('2020-12-23', '12:00', '2020-12-24T08:00')]]);
+  afirmar(await page.locator('.encerrado').count() === 0, 'loja continuou encerrada depois de reabrir');
+  await page.locator('.cat-tile', { hasText: 'Salgados' }).first().click();
+  await page.waitForSelector('text=Coxinha Teste (cento)', { timeout: 8000 });
+  afirmar(await page.locator('.btn-add:visible, [data-acao="mais"]:visible').count() > 0, 'loja reaberta sem botão de adicionar');
+};

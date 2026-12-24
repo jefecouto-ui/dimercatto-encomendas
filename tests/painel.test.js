@@ -142,3 +142,24 @@ module.exports['configurações: prazo com hora e reabertura'] = async ({ page, 
   await page.waitForSelector('.msg.erro', { timeout: 5000 });
   afirmar(/depois da data e hora limite/.test(await page.locator('.msg.erro').first().innerText()), 'não avisou que a reabertura é antes do prazo');
 };
+module.exports['formulários exportam para PDF (todos, separados e por pedido)'] = async ({ page, base }) => {
+  await abrirPainel(page, base, 'admin');
+  await page.waitForSelector('#pdfTodos', { timeout: 8000 });
+  if (process.env.FOTO) { await page.locator('#pdfTodos').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/pdfbar-' + page.viewportSize().width + '.png' }); }
+  const fs = require('fs');
+  const baixar = async seletor => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.locator(seletor).first().click()]); const p = await d.path(); return { nome: d.suggestedFilename(), buf: fs.readFileSync(p) }; };
+  const t = await baixar('#pdfTodos');
+  afirmar(/^formularios-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/.test(t.nome), 'nome do PDF: ' + t.nome);
+  afirmar(t.buf.slice(0, 5).toString() === '%PDF-', 'o arquivo não é PDF');
+  if (process.env.FOTO) fs.writeFileSync('/tmp/form-' + page.viewportSize().width + '.pdf', t.buf);
+  const nPed = await page.locator('[data-pdf]').count();
+  const paginas = (t.buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  afirmar(paginas === nPed, 'o PDF deveria ter ' + nPed + ' páginas e tem ' + paginas);
+  const z = await baixar('#pdfSeparados');
+  afirmar(/\.zip$/.test(z.nome) && z.buf.slice(0, 2).toString() === 'PK', 'o .zip não veio');
+  const arqs = (z.buf.toString('latin1').match(/NAT-\d+[^\x00]*?\.pdf/g) || []);
+  afirmar(new Set(arqs).size === nPed, 'o .zip deveria ter ' + nPed + ' PDFs: ' + [...new Set(arqs)].join(','));
+  const u = await baixar('[data-pdf]');
+  afirmar(/^NAT-\d+.*\.pdf$/.test(u.nome) && u.buf.slice(0, 5).toString() === '%PDF-', 'PDF do pedido: ' + u.nome);
+  afirmar(await page.locator('#pdfTodos').isEnabled(), 'o botão ficou travado depois de gerar');
+};

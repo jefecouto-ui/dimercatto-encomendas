@@ -994,7 +994,9 @@
       var total = 0; ps.forEach(function(p){ if (p.status !== "cancelado") total += p.total_centavos; });
       ultimosPedidos = ps;
       var h = '<div class="barra-acoes" style="align-items:center"><p class="dica cresce" style="margin:0">' + (busca ? 'Busca “' + esc(busca) + '” (todas as datas): ' : '') + ps.length + ' pedido(s) · ' + reais(total) + ' (sem cancelados)' + (filtroPed.vendedor ? ' · vendedor: ' + esc(filtroPed.vendedor === "__sem" ? "sem vendedor" : nomeVend(filtroPed.vendedor)) : '') + '</p>';
-      h += '<button class="btn sec" type="button" id="imprimirTodos">🖨 Imprimir os ' + ps.length + ' pedido(s) listados</button></div>';
+      h += '<button class="btn sec" type="button" id="imprimirTodos">🖨 Imprimir os ' + ps.length + ' pedido(s) listados</button>';
+      if (ps.length) h += '<button class="btn sec" type="button" id="pdfTodos" title="Um arquivo PDF com todos os formulários listados">⬇ PDF (todos)</button><button class="btn sec" type="button" id="pdfSeparados" title="Um PDF por pedido, dentro de um arquivo .zip">⬇ PDFs separados (.zip)</button>';
+      h += '</div>';
       var ids = {}; ps.forEach(function(p){ ids[p.id] = 1; }); Object.keys(selPed).forEach(function(k){ if (!ids[k]) delete selPed[k]; });
       var nConf = ps.filter(function(p){ return p.status === "confirmado"; }).length;
       h += '<div class="card lote nao-imprimir" id="loteBar"><div class="barra-acoes" style="align-items:flex-end;margin:0">';
@@ -1006,6 +1008,9 @@
       box.innerHTML = h;
       box.querySelectorAll("select[data-status]").forEach(function(sel){ sel.onchange = function(){ mudarStatus(+sel.dataset.status, sel.value, sel); }; });
       document.getElementById("imprimirTodos").onclick = function(){ imprimirPedidos(ultimosPedidos); };
+      var bPdf = document.getElementById("pdfTodos"), bZip = document.getElementById("pdfSeparados");
+      if (bPdf) bPdf.onclick = function(){ exportarFichasPdf(ultimosPedidos, false, bPdf); };
+      if (bZip) bZip.onclick = function(){ exportarFichasPdf(ultimosPedidos, true, bZip); };
       ligarLote(box);
       box.querySelectorAll("[data-cadok]").forEach(function(b){ b.onclick = function(){ marcarCadastrado(+b.dataset.cadok, b); }; });
       box.querySelectorAll("[data-editped]").forEach(function(b){ b.onclick = function(){ abrirEdicao(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.editped; })[0]); }; });
@@ -1027,6 +1032,7 @@
       }; });
       box.querySelectorAll("[data-exportar]").forEach(function(b){ b.onclick = function(){ exportarPedido(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.exportar; })[0]); }; });
       box.querySelectorAll("[data-imprimir]").forEach(function(b){ b.onclick = function(){ imprimirPedidos(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.imprimir; })); }; });
+      box.querySelectorAll("[data-pdf]").forEach(function(b){ b.onclick = function(){ exportarFichasPdf(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.pdf; }), false, b); }; });
     });
   }
   function cartaoPedido(p){
@@ -1037,7 +1043,7 @@
     h += '<div style="margin-top:6px"><strong>' + esc(p.cliente_nome) + '</strong> · <a href="https://wa.me/' + (soDig(p.cliente_whatsapp).length <= 11 ? "55" : "") + soDig(p.cliente_whatsapp) + '" target="_blank" rel="noopener">' + esc(p.cliente_whatsapp) + '</a>' + ' · ' + blocoVendPed(p) + '</div>';
     h += blocoCadastro(p);
     if (p.endereco) h += '<div class="meta">' + (p.modalidade === "entrega" ? '' : '🏠 ') + esc(p.endereco || "") + ' — ' + esc(p.bairro || "") + (p.cep ? ' — CEP ' + esc(p.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")) : '') + (p.frete_status === "a_confirmar" ? ' · <b style="color:var(--erro)">frete a confirmar</b>' : '') + (p.referencia ? " (Ref.: " + esc(p.referencia) + ")" : "") + '</div>';
-    h += '<div class="barra-acoes" style="margin:10px 0 0"><div class="cresce" style="max-width:280px"><label>Mudar situação</label><select data-status="' + p.id + '">' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === p.status ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div><button class="btn" type="button" data-editped="' + p.id + '">✎ Editar pedido</button>' + ((p.pedido_itens || []).some(function(i){ return i.unidade === "kg"; }) ? '<button class="btn sec" type="button" data-pesar="' + p.id + '" title="Digitar o peso real de cada item (ex.: 1,250 kg)">⚖ Informar peso</button>' : '') + '<button class="btn sec" type="button" data-imprimir="' + p.id + '">🖨 Imprimir formulário</button> <button class="btn sec" type="button" data-exportar="' + p.id + '" title="Arquivo para importar no sistema (código;quantidade)">⬇ Exportar</button> <button class="btn perigo" type="button" data-excluir="' + p.id + '">🗑 Mover para a lixeira</button><button class="btn sec" type="button" data-avisar="' + p.id + '">📲 Avisar cliente</button>' + (p.token ? '<a class="btn sec" href="' + esc(linkAcompanhar(p.token)) + '" target="_blank" rel="noopener">🔗 Ver como o cliente</a>' : '') + '</div>';
+    h += '<div class="barra-acoes" style="margin:10px 0 0"><div class="cresce" style="max-width:280px"><label>Mudar situação</label><select data-status="' + p.id + '">' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === p.status ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div><button class="btn" type="button" data-editped="' + p.id + '">✎ Editar pedido</button>' + ((p.pedido_itens || []).some(function(i){ return i.unidade === "kg"; }) ? '<button class="btn sec" type="button" data-pesar="' + p.id + '" title="Digitar o peso real de cada item (ex.: 1,250 kg)">⚖ Informar peso</button>' : '') + '<button class="btn sec" type="button" data-imprimir="' + p.id + '">🖨 Imprimir formulário</button> <button class="btn sec" type="button" data-pdf="' + p.id + '" title="Baixar o formulário em PDF">⬇ PDF</button> <button class="btn sec" type="button" data-exportar="' + p.id + '" title="Arquivo para importar no sistema (código;quantidade)">⬇ Exportar</button> <button class="btn perigo" type="button" data-excluir="' + p.id + '">🗑 Mover para a lixeira</button><button class="btn sec" type="button" data-avisar="' + p.id + '">📲 Avisar cliente</button>' + (p.token ? '<a class="btn sec" href="' + esc(linkAcompanhar(p.token)) + '" target="_blank" rel="noopener">🔗 Ver como o cliente</a>' : '') + '</div>';
     if (p.motivo_alteracao) h += '<div class="meta" style="margin-top:8px">Motivo da alteração (o cliente vê): ' + esc(p.motivo_alteracao) + '</div>';
     if (p.obs_cozinha) h += '<div class="msg info" style="margin:10px 0 0">Cozinha: ' + esc(p.obs_cozinha) + '</div>';
     h += '<details><summary>Ver itens (' + (p.pedido_itens || []).length + ')</summary><div class="tabela"><table><thead><tr><th>Código</th><th>Produto</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr></thead><tbody>';
@@ -1465,6 +1471,44 @@
     h += '<div class="rodape"><span>Impresso em ' + esc(new Date().toLocaleString("pt-BR")) + '</span><span>' + esc(p.numero) + '</span></div>';
     return h + '</section>';
   }
+  function carregarScript(src){
+    carregarScript.cache = carregarScript.cache || {};
+    if (!carregarScript.cache[src]) carregarScript.cache[src] = new Promise(function(ok, falha){ var sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = function(){ delete carregarScript.cache[src]; sc.remove(); falha(new Error("não carregou " + src + " — verifique a internet e tente de novo")); }; document.head.appendChild(sc); });
+    return carregarScript.cache[src];
+  }
+  function ordemFicha(lista){ return lista.slice().sort(function(a,b){ return (a.data_desejada + (a.horario||"") + a.numero).localeCompare(b.data_desejada + (b.horario||"") + b.numero); }); }
+  // Exporta os mesmos formulários da impressão (A4 paisagem) para PDF: um arquivo com todos, ou um por pedido num .zip
+  async function exportarFichasPdf(lista, separados, botao){
+    if (!lista || !lista.length) return;
+    var txt = botao ? botao.textContent : "", ocupado = function(t){ if (botao){ botao.disabled = !!t; botao.textContent = t || txt; } };
+    var caixa = document.createElement("div");
+    caixa.style.cssText = "position:fixed;left:-20000px;top:0;width:1047px;background:#fff";
+    document.body.appendChild(caixa);
+    try {
+      ocupado("Preparando…");
+      await carregarScript("vendor/html2canvas-1.4.1.min.js");
+      await carregarScript("vendor/jspdf-4.2.1.umd.min.js");
+      if (separados) await carregarScript("vendor/jszip-3.10.2.min.js");
+      var JsPDF = window.jspdf.jsPDF, ord = ordemFicha(lista), zip = separados ? new window.JSZip() : null, doc = null;
+      for (var i = 0; i < ord.length; i++) {
+        ocupado("Gerando " + (i + 1) + " de " + ord.length + "…");
+        caixa.innerHTML = formularioPedido(ord[i]);
+        var cv = await window.html2canvas(caixa.firstElementChild, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false });
+        if (!doc || separados) doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+        else doc.addPage("a4", "landscape");
+        var mx = 9, lw = 297 - 2 * mx, lh = 210 - 2 * mx, r = Math.min(lw / cv.width, lh / cv.height);
+        doc.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", mx, mx, cv.width * r, cv.height * r);
+        if (separados) zip.file(nomeArqFicha(ord[i]) + ".pdf", doc.output("blob"));
+      }
+      var agora = new Date(), carimbo = agora.getFullYear() + "-" + String(agora.getMonth() + 1).padStart(2, "0") + "-" + String(agora.getDate()).padStart(2, "0") + "-" + String(agora.getHours()).padStart(2, "0") + String(agora.getMinutes()).padStart(2, "0");
+      if (separados) baixarBlob(await zip.generateAsync({ type: "blob" }), "formularios-" + carimbo + ".zip");
+      else baixarBlob(doc.output("blob"), ord.length === 1 ? nomeArqFicha(ord[0]) + ".pdf" : "formularios-" + carimbo + ".pdf");
+    } catch (e) {
+      alert("Não foi possível gerar o PDF: " + (e && e.message ? e.message : e));
+    } finally { caixa.remove(); ocupado(""); }
+  }
+  function nomeArqFicha(p){ var n = String(p.cliente_nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30); return String(p.numero || ("pedido-" + p.id)).replace(/[^A-Za-z0-9_-]/g, "") + (n ? "-" + n : ""); }
+  function baixarBlob(blob, nome){ var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
   function imprimirPedidos(lista){
     if (!lista || !lista.length) return;
     var area = document.getElementById("areaImpressao");

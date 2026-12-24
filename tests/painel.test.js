@@ -15,6 +15,7 @@ async function abrirPainel(page, base, papel, opts = {}) {
   await simularSupabase(page, [
     ['/auth/v1/user', user],
     ['/rpc/', (u, req) => { estado.rpc.push({ u, corpo: req.postData() }); return { json: u.includes('definir_vendedor_pedido') ? { vendedor: 'vendab' } : {} }; }],
+    ['/permissoes_perfil', (u, req) => { estado.perm = (estado.perm || []).concat({ u, metodo: req.method(), corpo: req.postData() }); return req.method() === 'POST' ? { json: [{ papel: 'atendente' }] } : { json: opts.permissoes || [] }; }],
     ['/equipe', [{ email: user.email, nome: 'Pessoa Teste', papel }]],
     ['/vendedores', VENDEDORES],
     ['/produtos_fornecedor', []],
@@ -162,4 +163,34 @@ module.exports['formulários exportam para PDF (todos, separados e por pedido)']
   const u = await baixar('[data-pdf]');
   afirmar(/^NAT-\d+.*\.pdf$/.test(u.nome) && u.buf.slice(0, 5).toString() === '%PDF-', 'PDF do pedido: ' + u.nome);
   afirmar(await page.locator('#pdfTodos').isEnabled(), 'o botão ficou travado depois de gerar');
+};
+module.exports['permissões: perfil restrito não vê abas nem botões bloqueados'] = async ({ page, base }) => {
+  await abrirPainel(page, base, 'atendente', { permissoes: [
+    { chave: 'aba_produtos', permitido: false }, { chave: 'aba_config', permitido: false }, { chave: 'pedido_editar', permitido: false },
+    { chave: 'pedido_exportar', permitido: false }, { chave: 'pedido_imprimir', permitido: false }, { chave: 'pedido_status', permitido: false }, { chave: 'pedido_inserir', permitido: false } ] });
+  const aba = n => page.locator('[data-aba="' + n + '"]').isVisible();
+  afirmar(!(await aba('produtos')) && !(await aba('config')), 'abas Produtos/Configurações deveriam sumir');
+  afirmar(!(await aba('financeiro')), 'Financeiro some para atendente (padrão)');
+  afirmar(await aba('producao') && await aba('avaliacoes'), 'abas liberadas deveriam aparecer');
+  for (const sel of ['[data-editped]', '[data-exportar]', '[data-imprimir]', '[data-pdf]', '#imprimirTodos', '#fInserir', 'select[data-status]', '#loteBar'])
+    afirmar(await page.locator(sel + ':visible').count() === 0, sel + ' deveria estar escondido');
+};
+module.exports['permissões: sem regras, atendente continua como antes'] = async ({ page, base }) => {
+  await abrirPainel(page, base, 'atendente');
+  afirmar(await page.locator('[data-aba="produtos"]').isVisible() && await page.locator('[data-aba="config"]').isVisible(), 'abas deveriam continuar');
+  afirmar(!(await page.locator('[data-aba="financeiro"]').isVisible()), 'financeiro continua só para gerente');
+  for (const sel of ['[data-editped]', '[data-exportar]', '[data-imprimir]', '#fInserir', 'select[data-status]'])
+    afirmar(await page.locator(sel + ':visible').count() > 0, sel + ' deveria aparecer');
+};
+module.exports['permissões: administrador marca e desmarca na tabela'] = async ({ page, base }) => {
+  const est = await abrirPainel(page, base, 'admin');
+  await page.locator('[data-aba="config"]').click();
+  await page.waitForSelector('[data-perm="atendente|aba_produtos"]', { timeout: 8000 });
+  afirmar(await page.isChecked('[data-perm="atendente|aba_produtos"]'), 'padrão deveria vir marcado');
+  afirmar(!(await page.isChecked('[data-perm="vendedor|aba_financeiro"]')), 'financeiro do vendedor vem desmarcado');
+  if (process.env.FOTO) { await page.locator('#cardPerm').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/perm-' + page.viewportSize().width + '.png' }); }
+  await page.uncheck('[data-perm="atendente|aba_produtos"]');
+  await page.waitForFunction(() => /Salvo/.test((document.getElementById('permMsg') || {}).textContent || ''));
+  const post = (est.perm || []).find(x => x.metodo === 'POST');
+  afirmar(post && /"papel":"atendente"/.test(post.corpo) && /"chave":"aba_produtos"/.test(post.corpo) && /"permitido":false/.test(post.corpo), 'não gravou a permissão: ' + (post && post.corpo));
 };

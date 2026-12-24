@@ -279,6 +279,20 @@
   .aviso-zap p{margin:0;flex:1 1 220px;font-size:15px;line-height:1.35}
   .aviso-zap .btn{background:#1F8A4C;border-color:#1F8A4C}
   .aviso-zap .fechar{background:none;border:0;font-size:22px;line-height:1;color:var(--texto,#333);min-width:44px;min-height:44px;cursor:pointer}
+
+  /* Permissões por perfil: o que o perfil não pode fazer some do painel (o banco também recusa) */
+  body.sem-pedido_editar [data-editped], body.sem-pedido_editar [data-pesar]{display:none!important}
+  body.sem-pedido_status .lote, body.sem-pedido_status .sel-ped, body.sem-pedido_status .campo-status{display:none!important}
+  body.sem-pedido_inserir #fInserir{display:none!important}
+  body.sem-pedido_imprimir [data-imprimir], body.sem-pedido_imprimir [data-pdf], body.sem-pedido_imprimir #imprimirTodos, body.sem-pedido_imprimir #pdfTodos, body.sem-pedido_imprimir #pdfSeparados{display:none!important}
+  body.sem-pedido_exportar [data-exportar]{display:none!important}
+  .tab-perm td,.tab-perm th{padding:8px 10px;border-bottom:1px solid #eee;white-space:nowrap}
+  .tab-perm th{text-align:center}.tab-perm td:not(:first-child){text-align:center}
+  .tab-perm td:first-child{white-space:normal}
+  .tab-perm input{width:22px;height:22px}
+  .tab-perm .rc{display:none}
+  @media (max-width:600px){ .tab-perm td,.tab-perm th{padding:8px 4px} .tab-perm .rl{display:none} .tab-perm .rc{display:inline} .tab-perm td:first-child{font-size:14px} }
+  .tab-perm tr.grupo td{background:#f6efe8;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
 </style>
 </head>
 <body>
@@ -564,8 +578,11 @@
         S.papel = eu.papel || "atendente";
         document.getElementById("usuarioEmail").textContent = eu.nome || u.email;
         document.getElementById("usuario").hidden = false;
-        document.getElementById("abas").hidden = false; document.getElementById("abaFin").hidden = !ehGerente();
-        return Promise.all([carregarBase(), carregarVendNomes()]).then(function(){ abrirAba(S.aba); iniciarAlertas(); });
+        document.getElementById("abas").hidden = false;
+        return Promise.all([carregarBase(), carregarVendNomes(), S.papel === "admin" ? Promise.resolve({data:[]}) : sb.from("permissoes_perfil").select("chave,permitido").eq("papel", S.papel)]).then(function(rs){
+          S.perm = {}; ((rs[2] && rs[2].data) || []).forEach(function(x){ S.perm[x.chave] = x.permitido; });
+          aplicarPermissoes(); abrirAba(S.aba); iniciarAlertas();
+        });
       });
     });
   }
@@ -592,6 +609,8 @@
   /* ================= ABAS ================= */
   document.querySelectorAll("[data-aba]").forEach(function(b){ b.onclick = function(){ abrirAba(b.dataset.aba); }; });
   function abrirAba(a){
+    var mapaAba = {producao:"aba_producao", financeiro:"aba_financeiro", avaliacoes:"aba_avaliacoes", produtos:"aba_produtos", config:"aba_config"};
+    if (mapaAba[a] && !pode(mapaAba[a])) a = "pedidos";
     S.aba = a;
     document.querySelectorAll("[data-aba]").forEach(function(b){ b.setAttribute("aria-selected", String(b.dataset.aba === a)); });
     ({pedidos:abaPedidos, producao:abaProducao, financeiro:abaFinanceiro, avaliacoes:abaAvaliacoes, produtos:abaProdutos, config:abaConfig})[a]();
@@ -601,7 +620,7 @@
   var filtroFin = { de: "", ate: "" };
   var ST_FIN = [["aguardando","Aguardando confirmação","#C9A227"],["confirmado","Confirmado","#2F5D46"],["preparacao","Em preparo","#3A6EA5"],["pronto","Pronto","#6B4FA0"],["saiu","Saiu para entrega","#1E7F86"],["concluido","Concluído","#94392D"],["cancelado","Cancelado","#9C8F88"]];
   function abaFinanceiro(){
-    if (!ehGerente()) { main.innerHTML = '<h1>Financeiro</h1><p class="vazio">Somente gerentes e administradores veem o financeiro.</p>'; return; }
+    if (!pode("aba_financeiro")) { main.innerHTML = '<h1>Financeiro</h1><p class="vazio">Seu perfil não tem acesso ao financeiro.</p>'; return; }
     if (!filtroFin.de) { var d = new Date(); filtroFin.de = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-01"; }
     var h = '<h1>Financeiro</h1><div class="card nao-imprimir"><div class="barra-acoes">';
     h += '<div><label for="finDe">Retirada — de</label><input type="date" id="finDe" value="' + esc(filtroFin.de) + '"></div>';
@@ -1043,7 +1062,7 @@
     h += '<div style="margin-top:6px"><strong>' + esc(p.cliente_nome) + '</strong> · <a href="https://wa.me/' + (soDig(p.cliente_whatsapp).length <= 11 ? "55" : "") + soDig(p.cliente_whatsapp) + '" target="_blank" rel="noopener">' + esc(p.cliente_whatsapp) + '</a>' + ' · ' + blocoVendPed(p) + '</div>';
     h += blocoCadastro(p);
     if (p.endereco) h += '<div class="meta">' + (p.modalidade === "entrega" ? '' : '🏠 ') + esc(p.endereco || "") + ' — ' + esc(p.bairro || "") + (p.cep ? ' — CEP ' + esc(p.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")) : '') + (p.frete_status === "a_confirmar" ? ' · <b style="color:var(--erro)">frete a confirmar</b>' : '') + (p.referencia ? " (Ref.: " + esc(p.referencia) + ")" : "") + '</div>';
-    h += '<div class="barra-acoes" style="margin:10px 0 0"><div class="cresce" style="max-width:280px"><label>Mudar situação</label><select data-status="' + p.id + '">' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === p.status ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div><button class="btn" type="button" data-editped="' + p.id + '">✎ Editar pedido</button>' + ((p.pedido_itens || []).some(function(i){ return i.unidade === "kg"; }) ? '<button class="btn sec" type="button" data-pesar="' + p.id + '" title="Digitar o peso real de cada item (ex.: 1,250 kg)">⚖ Informar peso</button>' : '') + '<button class="btn sec" type="button" data-imprimir="' + p.id + '">🖨 Imprimir formulário</button> <button class="btn sec" type="button" data-pdf="' + p.id + '" title="Baixar o formulário em PDF">⬇ PDF</button> <button class="btn sec" type="button" data-exportar="' + p.id + '" title="Arquivo para importar no sistema (código;quantidade)">⬇ Exportar</button> <button class="btn perigo" type="button" data-excluir="' + p.id + '">🗑 Mover para a lixeira</button><button class="btn sec" type="button" data-avisar="' + p.id + '">📲 Avisar cliente</button>' + (p.token ? '<a class="btn sec" href="' + esc(linkAcompanhar(p.token)) + '" target="_blank" rel="noopener">🔗 Ver como o cliente</a>' : '') + '</div>';
+    h += '<div class="barra-acoes" style="margin:10px 0 0"><div class="cresce campo-status" style="max-width:280px"><label>Mudar situação</label><select data-status="' + p.id + '">' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === p.status ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div><button class="btn" type="button" data-editped="' + p.id + '">✎ Editar pedido</button>' + ((p.pedido_itens || []).some(function(i){ return i.unidade === "kg"; }) ? '<button class="btn sec" type="button" data-pesar="' + p.id + '" title="Digitar o peso real de cada item (ex.: 1,250 kg)">⚖ Informar peso</button>' : '') + '<button class="btn sec" type="button" data-imprimir="' + p.id + '">🖨 Imprimir formulário</button> <button class="btn sec" type="button" data-pdf="' + p.id + '" title="Baixar o formulário em PDF">⬇ PDF</button> <button class="btn sec" type="button" data-exportar="' + p.id + '" title="Arquivo para importar no sistema (código;quantidade)">⬇ Exportar</button> <button class="btn perigo" type="button" data-excluir="' + p.id + '">🗑 Mover para a lixeira</button><button class="btn sec" type="button" data-avisar="' + p.id + '">📲 Avisar cliente</button>' + (p.token ? '<a class="btn sec" href="' + esc(linkAcompanhar(p.token)) + '" target="_blank" rel="noopener">🔗 Ver como o cliente</a>' : '') + '</div>';
     if (p.motivo_alteracao) h += '<div class="meta" style="margin-top:8px">Motivo da alteração (o cliente vê): ' + esc(p.motivo_alteracao) + '</div>';
     if (p.obs_cozinha) h += '<div class="msg info" style="margin:10px 0 0">Cozinha: ' + esc(p.obs_cozinha) + '</div>';
     h += '<details><summary>Ver itens (' + (p.pedido_itens || []).length + ')</summary><div class="tabela"><table><thead><tr><th>Código</th><th>Produto</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr></thead><tbody>';
@@ -1524,6 +1543,20 @@
   }
 
   function ehGerente(){ return S.papel === "admin" || S.papel === "gerente"; }
+  var PERM_ITENS = [
+    ["Abas do painel", [["aba_producao","Ordem de produção"],["aba_financeiro","Financeiro"],["aba_avaliacoes","Avaliações"],["aba_produtos","Produtos (alterar produtos e categorias)"],["aba_config","Configurações"]]],
+    ["Ações nos pedidos", [["pedido_editar","Editar pedido e informar peso"],["pedido_status","Mudar a situação (inclusive em lote)"],["pedido_inserir","Inserir pedido (telefone/balcão)"],["pedido_imprimir","Imprimir formulário e baixar PDF"],["pedido_exportar","Exportar TXT para o sistema"]]],
+    ["Restrição", [["so_proprios","Ver só os próprios pedidos (precisa ligar o login à vendedora em Equipe)"]]]
+  ];
+  var PERM_PERFIS = [["gerente","Gerente"],["atendente","Atendente"],["vendedor","Vendedor"]];
+  function permPadrao(papel, k){ return k === "so_proprios" ? false : (k === "aba_financeiro" ? papel === "gerente" : true); }
+  function pode(k){ if (S.papel === "admin") return true; var v = (S.perm || {})[k]; return v === undefined ? permPadrao(S.papel, k) : v; }
+  function aplicarPermissoes(){
+    PERM_ITENS.forEach(function(g){ g[1].forEach(function(it){ document.body.classList.toggle("sem-" + it[0], !pode(it[0])); }); });
+    var mapa = {producao:"aba_producao", financeiro:"aba_financeiro", avaliacoes:"aba_avaliacoes", produtos:"aba_produtos", config:"aba_config"};
+    document.querySelectorAll("[data-aba]").forEach(function(b){ var k = mapa[b.dataset.aba]; if (k) b.hidden = !pode(k); });
+    if (mapa[S.aba] && !pode(mapa[S.aba])) S.aba = "pedidos";
+  }
   function precisaGerente(p, st){
     if (!p || ehGerente()) return false;
     if (st === "cancelado" && p.status !== "cancelado") return "Cancelar pedido é só com autorização do gerente.";
@@ -2503,7 +2536,8 @@
     h += '<div><label for="cfgFrGratis">Frete grátis a partir de (R$) <span class="dica">vazio = nunca</span></label><input type="text" id="cfgFrGratis" inputmode="decimal" value="' + rs(fr.gratis_acima_centavos) + '"></div>';
     h += '<div><label for="cfgFrMin">Pedido mínimo para entrega (R$) <span class="dica">vazio = sem mínimo</span></label><input type="text" id="cfgFrMin" inputmode="decimal" value="' + rs(fr.minimo_entrega_centavos) + '"></div></div></div>';
     h += '<div id="cfgMsg"></div><button class="btn" type="submit">Salvar configurações</button></form>';
-    h += '<div class="card" style="margin-top:20px"><h2>Equipe com acesso ao painel</h2><div id="equipeLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><div class="cresce"><label for="eqEmail">E-mail</label><input type="email" id="eqEmail"></div><div class="cresce"><label for="eqNome">Nome</label><input type="text" id="eqNome"></div><div><label for="eqPapel">Acesso</label><select id="eqPapel"><option value="atendente">Atendente / vendedor</option><option value="gerente">Gerente (autoriza, cancela e exclui pedidos)</option><option value="admin">Administrador</option></select></div><button class="btn sec" type="button" id="eqAdd">Adicionar</button></div><p class="dica">Só administradores incluem ou removem pessoas. Depois de incluída, a pessoa entra em "Primeiro acesso? Crie sua senha" com o mesmo e-mail. E-mails fora da equipe não conseguem criar senha.</p></div>';
+    if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardPerm"><h2>Permissões por perfil</h2><p class="dica" style="margin-top:0">Marque o que cada perfil pode acessar. O administrador sempre acessa tudo. O que for desmarcado some do painel e o sistema também recusa.</p><div id="permTabela"><p class="vazio">Carregando…</p></div></div>';
+    h += '<div class="card" style="margin-top:20px"><h2>Equipe com acesso ao painel</h2><div id="equipeLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><div class="cresce"><label for="eqEmail">E-mail</label><input type="email" id="eqEmail"></div><div class="cresce"><label for="eqNome">Nome</label><input type="text" id="eqNome"></div><div><label for="eqPapel">Acesso</label><select id="eqPapel"><option value="atendente">Atendente</option><option value="vendedor">Vendedor</option><option value="gerente">Gerente (autoriza, cancela e exclui pedidos)</option><option value="admin">Administrador</option></select></div><button class="btn sec" type="button" id="eqAdd">Adicionar</button></div><p class="dica">Só administradores incluem ou removem pessoas. Depois de incluída, a pessoa entra em "Primeiro acesso? Crie sua senha" com o mesmo e-mail. E-mails fora da equipe não conseguem criar senha.</p></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Vendedores</h2><p class="dica" style="margin-top:0">O link do vendedor é o da loja com <strong>?v=código</strong>. Só códigos cadastrados e ativos são gravados no pedido. O administrador pode trocar o código (muda o link e o QR; os pedidos acompanham). <strong>WhatsApp próprio</strong> (opcional): os pedidos e a Ajuda pelo link da vendedora vão para o celular dela; o pedido continua caindo no painel. Em branco, usa o WhatsApp da loja.</p><div id="vendLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" id="vendForm" style="margin-top:10px"><div class="cresce"><label for="vdCod">Código (opcional, ex.: ana)</label><input type="text" id="vdCod" maxlength="30" autocapitalize="off" placeholder="Gerado pelo nome"></div><div class="cresce"><label for="vdNome">Nome</label><input type="text" id="vdNome" maxlength="80"></div><div class="cresce"><label for="vdGrupo">Grupo</label><input type="text" id="vdGrupo" maxlength="60" list="vGrupos" placeholder="Escolha ou digite"></div><button class="btn sec" type="button" id="vdAdd">Adicionar</button></div></div>';
     if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardCupons"><h2>Cupons de desconto</h2><p class="dica" style="margin-top:0">O link com cupom é o da loja com <strong>?cupom=CÓDIGO</strong> (pode juntar com o da vendedora). Desconto em % só nos produtos das categorias marcadas, até a validade, <strong>um uso por WhatsApp</strong>. O desconto é calculado pelo sistema ao gravar o pedido.</p>' +
       '<div class="barra-acoes cup-form"><div><label for="cupCod">Código</label><input type="text" id="cupCod" maxlength="30" placeholder="NATAL10" autocapitalize="characters" style="text-transform:uppercase"></div>' +
@@ -2530,7 +2564,7 @@
     document.getElementById("btnBackup").onclick = baixarBackup;
     mostrarUltimoBackup();
     if (S.papel !== "admin") { ["eqAdd","vdAdd"].forEach(function(id){ var b = document.getElementById(id); b.disabled = true; b.title = "Somente administradores"; }); }
-    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") carregarCupons();
+    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); }
   }
   function ddmmParaISO(t){
     var m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null;
@@ -2630,6 +2664,34 @@
       msg.innerHTML = '<div class="msg ok">Configurações salvas. A loja já está usando os novos dados.</div>';
     });
   }
+  function carregarPermissoes(){
+    var box = document.getElementById("permTabela"); if (!box) return;
+    sb.from("permissoes_perfil").select("papel,chave,permitido").then(function(r){
+      if (r.error) { box.innerHTML = '<div class="msg erro">' + esc(erroTxt(r.error)) + '</div>'; return; }
+      var val = {}; (r.data || []).forEach(function(x){ val[x.papel + "|" + x.chave] = x.permitido; });
+      var h = '<div class="tabela"><table class="tab-perm"><thead><tr><th style="text-align:left">Pode…</th>' + PERM_PERFIS.map(function(p){ return '<th><span class="rl">' + p[1] + '</span><span class="rc">' + p[1].slice(0, 4) + '.</span></th>'; }).join("") + '</tr></thead><tbody>';
+      h += '<tr><td>Pedidos (ver a lista)</td>' + PERM_PERFIS.map(function(){ return '<td><span class="dica" title="Sempre liberado">sempre</span></td>'; }).join("") + '</tr>';
+      PERM_ITENS.forEach(function(g){
+        h += '<tr class="grupo"><td colspan="' + (PERM_PERFIS.length + 1) + '">' + esc(g[0]) + '</td></tr>';
+        g[1].forEach(function(it){
+          h += '<tr><td>' + esc(it[1]) + '</td>' + PERM_PERFIS.map(function(p){
+            var k = p[0] + "|" + it[0], v = val[k] === undefined ? permPadrao(p[0], it[0]) : val[k];
+            return '<td><input type="checkbox" data-perm="' + esc(k) + '"' + (v ? " checked" : "") + ' aria-label="' + esc(p[1] + ": " + it[1]) + '"></td>';
+          }).join("") + '</tr>';
+        });
+      });
+      box.innerHTML = h + '</tbody></table></div><p class="dica" id="permMsg" style="min-height:1.2em"></p><p class="dica">Imprimir/PDF e exportar TXT só escondem o botão (os dados já aparecem na tela). Quem já está com o painel aberto vê a mudança ao recarregar a página.</p>';
+      box.querySelectorAll("[data-perm]").forEach(function(c){ c.onchange = function(){
+        var pk = c.dataset.perm.split("|"), msg = document.getElementById("permMsg");
+        c.disabled = true;
+        sb.from("permissoes_perfil").upsert({papel: pk[0], chave: pk[1], permitido: c.checked, alterado_em: new Date().toISOString(), alterado_por: S.usuario.email}).select("papel").then(function(x){
+          c.disabled = false;
+          if (x.error || !x.data || !x.data.length) { c.checked = !c.checked; msg.textContent = "Não foi possível salvar: " + (x.error ? erroTxt(x.error) : "somente administradores"); return; }
+          msg.textContent = "✓ Salvo";
+        });
+      }; });
+    });
+  }
   function carregarEquipe(){
     sb.from("equipe").select("*").order("criado_em").then(function(r){
       var box = document.getElementById("equipeLista"); if (!box) return;
@@ -2637,8 +2699,18 @@
       var admin = S.papel === "admin";
       box.innerHTML = '<div class="tabela"><table><tbody>' + r.data.map(function(e){
         var eu = e.email.toLowerCase() === (S.usuario.email||"").toLowerCase();
-        return '<tr><td><strong>' + esc(e.nome || "") + '</strong></td><td>' + esc(e.email) + '</td><td>' + (e.papel === "admin" ? "Administrador" : e.papel === "gerente" ? "Gerente" : "Atendente") + '</td><td class="num">' + (eu ? '<span class="dica">você</span>' : (admin ? '<button class="btn perigo peq" type="button" data-remeq="' + esc(e.email) + '">Remover</button>' : '')) + '</td></tr>';
-      }).join("") + '</tbody></table></div>';
+        var nomePapel = {admin:"Administrador", gerente:"Gerente", atendente:"Atendente", vendedor:"Vendedor"};
+        var colPapel = (admin && !eu) ? '<select data-eqpapel="' + esc(e.email) + '" aria-label="Perfil de ' + esc(e.nome || e.email) + '">' + ["atendente","vendedor","gerente","admin"].map(function(p){ return '<option value="' + p + '"' + (e.papel === p ? " selected" : "") + '>' + nomePapel[p] + '</option>'; }).join("") + '</select>' : esc(nomePapel[e.papel] || e.papel);
+        var colVend = e.papel === "admin" ? '<span class="dica">—</span>' : (admin ? '<select data-eqvend="' + esc(e.email) + '" aria-label="Vendedora ligada a ' + esc(e.nome || e.email) + '"><option value="">Nenhuma</option>' + (e.vendedor_codigo && !vendLista.some(function(v){ return v.codigo === e.vendedor_codigo; }) ? '<option value="' + esc(e.vendedor_codigo) + '" selected>' + esc(e.vendedor_codigo) + ' (inativa)</option>' : '') + vendLista.map(function(v){ return '<option value="' + esc(v.codigo) + '"' + (e.vendedor_codigo === v.codigo ? " selected" : "") + '>' + esc(v.nome || v.codigo) + '</option>'; }).join("") + '</select>' : esc(e.vendedor_codigo ? (vendNomes[String(e.vendedor_codigo).toLowerCase()] || e.vendedor_codigo) : "—"));
+        return '<tr><td><strong>' + esc(e.nome || "") + '</strong></td><td>' + esc(e.email) + '</td><td>' + colPapel + '</td><td>' + colVend + '</td><td class="num">'  + (eu ? '<span class="dica">você</span>' : (admin ? '<button class="btn perigo peq" type="button" data-remeq="' + esc(e.email) + '">Remover</button>' : '')) + '</td></tr>';
+      }).join("") + '</tbody></table></div><p class="dica">Vendedora ligada: usada quando o perfil está em "ver só os próprios pedidos".</p>';
+      box.querySelectorAll("[data-eqpapel]").forEach(function(sel){ sel.onchange = function(){
+        if (sel.value === "admin" && !confirm("Dar acesso de ADMINISTRADOR (acesso total) para " + sel.dataset.eqpapel + "?")) { carregarEquipe(); return; }
+        sb.from("equipe").update({papel: sel.value}).eq("email", sel.dataset.eqpapel).select("email").then(function(x){ if (x.error || !x.data || !x.data.length) alert(x.error ? erroTxt(x.error) : "Não foi possível alterar (somente administradores)."); carregarEquipe(); });
+      }; });
+      box.querySelectorAll("[data-eqvend]").forEach(function(sel){ sel.onchange = function(){
+        sb.from("equipe").update({vendedor_codigo: sel.value || null}).eq("email", sel.dataset.eqvend).select("email").then(function(x){ if (x.error || !x.data || !x.data.length) alert(x.error ? erroTxt(x.error) : "Não foi possível alterar (somente administradores)."); carregarEquipe(); });
+      }; });
       box.querySelectorAll("[data-remeq]").forEach(function(b){ b.onclick = function(){
         if (!confirm("Remover o acesso de " + b.dataset.remeq + "?")) return;
         sb.from("equipe").delete().eq("email", b.dataset.remeq).select().then(function(x){

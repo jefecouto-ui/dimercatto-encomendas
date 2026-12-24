@@ -1017,9 +1017,11 @@
       if (ps.length) h += '<button class="btn sec" type="button" id="pdfTodos" title="Um arquivo PDF com todos os formulários listados">⬇ PDF (todos)</button><button class="btn sec" type="button" id="pdfSeparados" title="Um PDF por pedido, dentro de um arquivo .zip">⬇ PDFs separados (.zip)</button>';
       h += '</div>';
       var ids = {}; ps.forEach(function(p){ ids[p.id] = 1; }); Object.keys(selPed).forEach(function(k){ if (!ids[k]) delete selPed[k]; });
-      var nConf = ps.filter(function(p){ return p.status === "confirmado"; }).length;
+      var nPorSt = {}; ps.forEach(function(p){ if (p.status !== "cancelado") nPorSt[p.status] = (nPorSt[p.status] || 0) + 1; });
+      var stLista = STATUS.filter(function(s){ return nPorSt[s[0]]; });
       h += '<div class="card lote nao-imprimir" id="loteBar"><div class="barra-acoes" style="align-items:flex-end;margin:0">';
-      h += '<button class="btn sec" type="button" id="loteConf"' + (nConf ? '' : ' disabled') + '>☑ Selecionar todos os Confirmados (' + nConf + ')</button>';
+      h += '<div><label for="loteDe">Selecionar todos que estão em</label><select id="loteDe"' + (stLista.length ? '' : ' disabled') + '>' + (stLista.length ? stLista.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === "confirmado" ? " selected" : "") + '>' + s[1] + ' (' + nPorSt[s[0]] + ')</option>'; }).join("") : '<option>Nenhum pedido</option>') + '</select></div>';
+      h += '<button class="btn sec" type="button" id="loteConf"' + (stLista.length ? '' : ' disabled') + '>☑ Selecionar</button>';
       h += '<button class="btn sec" type="button" id="loteLimpar">Limpar seleção</button>';
       h += '<div><label for="loteStatus">Mudar os marcados para</label><select id="loteStatus">' + STATUS.filter(function(s){ return s[0] !== "cancelado" && s[0] !== "aguardando"; }).map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === "preparacao" ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div>';
       h += '<button class="btn" type="button" id="loteAplicar">Aplicar</button><span class="dica" id="loteN"></span></div></div>';
@@ -1682,10 +1684,10 @@
   }
   /* ---------- mudar a situação de vários pedidos de uma vez ---------- */
   var selPed = {};
-  function contarLote(){ var n = Object.keys(selPed).length, e = document.getElementById("loteN"), b = document.getElementById("loteAplicar"); if (e) e.textContent = n ? n + " pedido(s) marcado(s)" : "Marque os pedidos ou use \"Selecionar todos\""; if (b) b.disabled = !n; }
+  function contarLote(){ var n = Object.keys(selPed).length, e = document.getElementById("loteN"), b = document.getElementById("loteAplicar"); if (e) e.textContent = n ? n + " pedido(s) marcado(s)" : "Marque os pedidos ou use \"Selecionar\""; if (b) b.disabled = !n; }
   function ligarLote(box){
     box.querySelectorAll("[data-selped]").forEach(function(c){ c.onchange = function(){ if (c.checked) selPed[c.dataset.selped] = 1; else delete selPed[c.dataset.selped]; contarLote(); }; });
-    document.getElementById("loteConf").onclick = function(){ ultimosPedidos.forEach(function(p){ if (p.status === "confirmado") selPed[p.id] = 1; }); box.querySelectorAll("[data-selped]").forEach(function(c){ c.checked = !!selPed[c.dataset.selped]; }); contarLote(); };
+    document.getElementById("loteConf").onclick = function(){ var de = (document.getElementById("loteDe") || {}).value; ultimosPedidos.forEach(function(p){ if (p.status === de) selPed[p.id] = 1; }); box.querySelectorAll("[data-selped]").forEach(function(c){ c.checked = !!selPed[c.dataset.selped]; }); contarLote(); };
     document.getElementById("loteLimpar").onclick = function(){ selPed = {}; box.querySelectorAll("[data-selped]").forEach(function(c){ c.checked = false; }); contarLote(); };
     document.getElementById("loteAplicar").onclick = function(){ aplicarLote(this); };
     contarLote();

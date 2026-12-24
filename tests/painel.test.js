@@ -194,3 +194,18 @@ module.exports['permissões: administrador marca e desmarca na tabela'] = async 
   const post = (est.perm || []).find(x => x.metodo === 'POST');
   afirmar(post && /"papel":"atendente"/.test(post.corpo) && /"chave":"aba_produtos"/.test(post.corpo) && /"permitido":false/.test(post.corpo), 'não gravou a permissão: ' + (post && post.corpo));
 };
+module.exports['lote: seleciona todos de qualquer situação'] = async ({ page, base }) => {
+  await abrirPainel(page, base, 'admin');
+  await page.waitForSelector('#loteDe');
+  const opcoes = await page.locator('#loteDe option').evaluateAll(os => os.map(o => o.value));
+  afirmar(opcoes.length >= 1, 'lista de situações vazia');
+  if (process.env.FOTO) { await page.locator('#loteBar').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/lote-' + page.viewportSize().width + '.png' }); }
+  for (const st of opcoes) {
+    await page.locator('#loteLimpar').click();
+    await page.selectOption('#loteDe', st);
+    await page.locator('#loteConf').click();
+    const esperado = await page.evaluate(s => [...document.querySelectorAll('select[data-status]')].filter(x => x.value === s).length, st);
+    const marcados = await page.locator('[data-selped]:checked').count();
+    afirmar(marcados === esperado && marcados > 0, st + ': marcou ' + marcados + ', esperado ' + esperado);
+  }
+};

@@ -302,3 +302,26 @@ module.exports['térmica: imprime sozinho ao chegar e ao confirmar'] = async ({ 
   afirmar(await page.isChecked('#tmChegar') && await page.isChecked('#tmConfirmar'), 'opções da térmica não aparecem marcadas');
   if (process.env.FOTO) { await page.locator('#cardTermica').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/termica-cfg-' + page.viewportSize().width + '.png' }); }
 };
+
+module.exports['loja: abrir e fechar pelo painel'] = async ({ page, base }) => {
+  const est = await abrirPainel(page, base, 'admin');
+  const grav = [];
+  await page.route('**/rest/v1/configuracoes**', r => { if (r.request().method() === 'POST') { const b = JSON.parse(r.request().postData()); grav.push(b); return r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(b) }); } return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ chave: 'prazo_data', valor: '2020-01-01' }, { chave: 'prazo_hora', valor: '00:00' }, { chave: 'prazo_reabre', valor: '' }]) }); });
+  await page.evaluate(() => {});
+  page.on('dialog', d => d.accept());
+  await page.locator('[data-aba="config"]').click();
+  await page.waitForSelector('#cardLoja .loja-st');
+  // estado inicial do fixture: sem prazo = aberta
+  afirmar(/Aberta/.test(await page.locator('#cardLoja .loja-st').innerText()), 'loja devia aparecer aberta');
+  await page.locator('#lojaFechar').click();
+  await page.waitForSelector('#lojaAbrir', { timeout: 5000 });
+  const f = grav[0].reduce((o, x) => (o[x.chave] = x.valor, o), {});
+  afirmar(/^\d{4}-\d{2}-\d{2}$/.test(f.prazo_data) && /^\d{2}:\d{2}$/.test(f.prazo_hora) && f.prazo_reabre === '', 'fechar gravou errado: ' + JSON.stringify(f));
+  afirmar(/Fechada/.test(await page.locator('#cardLoja .loja-st').innerText()), 'devia mostrar Fechada');
+  if (process.env.FOTO) { await page.locator('#cardLoja').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/loja-fechada-painel-' + page.viewportSize().width + '.png' }); }
+  await page.locator('#lojaAbrir').click();
+  await page.waitForSelector('#lojaFechar', { timeout: 5000 });
+  const a = grav[1].reduce((o, x) => (o[x.chave] = x.valor, o), {});
+  afirmar(a.prazo_data === '' && a.prazo_hora === '' && a.prazo_reabre === '', 'abrir gravou errado: ' + JSON.stringify(a));
+  if (process.env.FOTO) { await page.locator('#cardLoja').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/loja-aberta-painel-' + page.viewportSize().width + '.png' }); }
+};

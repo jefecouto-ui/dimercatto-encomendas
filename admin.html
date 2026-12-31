@@ -96,6 +96,9 @@
   .barra-acoes .cresce{flex:1;min-width:180px}
   label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
   .dica{font-weight:500;color:var(--suave);font-size:13px}
+  .loja-st{padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.4}
+  .loja-st.aberta{background:#E8F5EC;color:#1E5B35}
+  .loja-st.fechada{background:#FCEBEA;color:#8A2320}
   .sabores{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-width:340px}
   .sabores .dica{width:100%;font-size:12px}
   .chip-sabor{border:1px solid var(--borda,#ddd);background:#fff;border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer;font-family:inherit;color:inherit}
@@ -2678,6 +2681,7 @@
     listasCfg = { datas: (c.datas || []).slice().sort(), horarios: (c.horarios || []).slice(), pagamentos: (c.pagamentos || []).slice(), faixas: JSON.parse(JSON.stringify(c.faixas || [])), frete: JSON.parse(JSON.stringify(c.frete || {ativo:false, faixas:[]})) };
     if (!Array.isArray(listasCfg.frete.faixas)) listasCfg.frete.faixas = [];
     var h = '<h1>Configurações</h1>';
+    if (pode("aba_config")) h += '<div class="card" id="cardLoja"></div>';
     h += '<div class="card"><h2>Backup dos dados</h2><p class="dica" style="margin-top:0">Baixa uma cópia completa (pedidos, itens, histórico, produtos, categorias, configurações, equipe e vendedores) num arquivo que fica no seu computador. Durante a campanha, baixe pelo menos uma vez por dia e guarde numa pasta segura (o arquivo tem nome e telefone dos clientes).</p><div class="barra-acoes"><button class="btn" type="button" id="btnBackup">⬇ Baixar backup completo</button><span class="dica" id="backupInfo"></span></div><p class="dica" id="backupAuto" style="margin-bottom:0">Consultando backups automáticos…</p></div>';
     h += '<form id="formCfg" novalidate>';
     h += '<div class="card"><h2>WhatsApp que recebe os pedidos</h2><label for="cfgWpp">Número com 55 + DDD <span class="dica">Ex.: 5571987654321</span></label><input type="tel" id="cfgWpp" value="' + esc(c.whatsapp || "") + '">';
@@ -2744,7 +2748,7 @@
     document.getElementById("btnBackup").onclick = baixarBackup;
     mostrarUltimoBackup();
     if (S.papel !== "admin") { ["eqAdd","vdAdd"].forEach(function(id){ var b = document.getElementById(id); b.disabled = true; b.title = "Somente administradores"; }); }
-    ligarTermica(); carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); } if (document.getElementById("cardCamp")) listarCampanhas();
+    desenharCardLoja(); ligarTermica(); carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); } if (document.getElementById("cardCamp")) listarCampanhas();
   }
   function ddmmParaISO(t){
     var m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null;
@@ -2843,6 +2847,47 @@
       listasCfg.frete = JSON.parse(JSON.stringify(S.config.frete || {ativo:false, faixas:[]})); desenharFrFaixas();
       msg.innerHTML = '<div class="msg ok">Configurações salvas. A loja já está usando os novos dados.</div>';
     });
+  }
+  // ===== Abrir / fechar a loja (usa os mesmos campos de prazo: Data limite, Hora limite e Reabrir) =====
+  function agoraBahia(minutos){ var d = new Date(Date.now() + (minutos || 0) * 60000).toLocaleString("sv-SE", { timeZone: "America/Bahia" }); return { data: d.slice(0, 10), hora: d.slice(11, 16) }; }
+  function situacaoLoja(c){
+    if (!c.prazo_data || !c.prazo_hora) return { fechada: false };
+    var t = Date.parse(c.prazo_data + "T" + c.prazo_hora + ":00-03:00"), r = c.prazo_reabre ? Date.parse(String(c.prazo_reabre).slice(0, 16) + ":00-03:00") : null;
+    if (isNaN(t)) return { fechada: false };
+    if (Date.now() < t) return { fechada: false, fechaEm: t, reabre: r };
+    if (r && r > t && Date.now() >= r) return { fechada: false };
+    return { fechada: true, desde: t, reabre: r && r > t ? r : null };
+  }
+  function dataHoraBR(ms){ return new Date(ms).toLocaleString("pt-BR", { timeZone: "America/Bahia", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+  function desenharCardLoja(){
+    var box = document.getElementById("cardLoja"); if (!box) return;
+    var st = situacaoLoja(S.config || {});
+    var h = '<h2>Loja online</h2><div class="loja-st ' + (st.fechada ? 'fechada' : 'aberta') + '">' + (st.fechada ? '🔴 <b>Fechada</b> — o cliente vê "Pedidos online fechados" e o sistema não aceita pedidos.' + (st.reabre ? ' Reabre sozinha em ' + esc(dataHoraBR(st.reabre)) + '.' : '') : '🟢 <b>Aberta</b> — recebendo pedidos.' + (st.fechaEm ? ' Fecha sozinha em ' + esc(dataHoraBR(st.fechaEm)) + '.' : '')) + '</div>';
+    if (st.fechada) h += '<div class="barra-acoes" style="margin-top:10px"><button class="btn" type="button" id="lojaAbrir">🟢 Abrir a loja agora</button></div>';
+    else h += '<div class="barra-acoes" style="margin-top:10px;align-items:end"><button class="btn perigo" type="button" id="lojaFechar">🔴 Fechar a loja agora</button><div><label for="lojaReabre">Reabrir sozinha em <span class="dica">opcional</span></label><input type="datetime-local" id="lojaReabre"></div></div>';
+    h += '<div id="lojaMsg"></div>';
+    box.innerHTML = h;
+    var salvar = function(linhas, texto){
+      var b = box.querySelector("button"); b.disabled = true;
+      sb.from("configuracoes").upsert(linhas).select().then(function(r){
+        if (r.error || !r.data || !r.data.length) { b.disabled = false; document.getElementById("lojaMsg").innerHTML = '<div class="msg erro">' + esc(erroTxt(r.error || "Sem permissão.")) + '</div>'; return; }
+        r.data.forEach(function(x){ S.config[x.chave] = x.valor; });
+        ["cfgPrazoData", "cfgPrazoHora", "cfgReabre"].forEach(function(id, i){ var el = document.getElementById(id); if (el) el.value = S.config[["prazo_data", "prazo_hora", "prazo_reabre"][i]] || ""; });
+        desenharCardLoja(); document.getElementById("lojaMsg").innerHTML = '<div class="msg ok">' + esc(texto) + '</div>';
+      });
+    };
+    var ab = document.getElementById("lojaAbrir");
+    if (ab) ab.onclick = function(){
+      if (!confirm("Abrir a loja agora? Os clientes voltam a fazer pedidos.")) return;
+      salvar([{ chave: "prazo_data", valor: "" }, { chave: "prazo_hora", valor: "" }, { chave: "prazo_reabre", valor: "" }], "Loja aberta. Os clientes já podem fazer pedidos.");
+    };
+    var fe = document.getElementById("lojaFechar");
+    if (fe) fe.onclick = function(){
+      var ag = agoraBahia(-1), re = document.getElementById("lojaReabre").value;
+      if (re && Date.parse(re + ":00-03:00") <= Date.now()) { document.getElementById("lojaMsg").innerHTML = '<div class="msg erro">A reabertura precisa ser depois de agora.</div>'; return; }
+      if (!confirm("Fechar a loja agora?" + (re ? " Ela reabre sozinha em " + dataHoraBR(Date.parse(re + ":00-03:00")) + "." : " Ela só abre de novo quando alguém tocar em \"Abrir a loja agora\"."))) return;
+      salvar([{ chave: "prazo_data", valor: ag.data }, { chave: "prazo_hora", valor: ag.hora }, { chave: "prazo_reabre", valor: re || "" }], "Loja fechada.");
+    };
   }
   // ===== Campanhas (sazonais, por cima da loja do dia a dia) =====
   function situacaoCamp(k){

@@ -188,7 +188,7 @@ module.exports['sabores: sabor esgotado não pode ser escolhido'] = async ({ pag
 module.exports['dia a dia: categoria com um produto mostra o card largo'] = async ({ page, base }) => {
   const hoje = new Date().getDay();
   const cats = F.categorias.concat([{ id: 9, nome: 'Almoço', icone: 'cloche', ordem: 5, ativo: true, campanha_id: null, pedido_de: '00:00', pedido_ate: '23:59' }]);
-  const marm = Object.assign({}, F.produtos[0], { codigo: 'MARM-T', nome: 'Marmita Di Mercatto', descricao: 'Comida caseira, porção generosa. Escolha o prato do dia.', categoria_id: 9, preco_centavos: 3890, dias_semana: [hoje], opcoes: { titulo: 'Escolha o prato', itens: ['Prato A', 'Prato B'] } });
+  const marm = Object.assign({}, F.produtos[0], { codigo: 'MARM-T', nome: 'Marmita Di Mercatto', descricao: 'Comida caseira, porção generosa. Escolha o prato do dia.', categoria_id: 9, preco_centavos: 3890, dias_semana: [hoje], opcoes: { titulo: 'Escolha o prato', itens: ['Prato A — Picanha suína, Feijão tropeiro, Arroz de forno', 'Prato B — Panqueca de frango c/ queijo, Purê'] } });
   await abrir(page, base, [['/categorias', cats], ['/produtos', F.produtos.concat([marm])]]);
   await page.locator('.cat-tile', { hasText: 'Almoço' }).first().click();
   await page.waitForSelector('.grade-prod.um-prod .produto', { timeout: 8000 });
@@ -196,5 +196,7 @@ module.exports['dia a dia: categoria com um produto mostra o card largo'] = asyn
   afirmar(larg > 300, 'card do produto único continua estreito (' + Math.round(larg) + 'px)');
   const alt = await page.evaluate(() => { const t = document.querySelector('.um-prod .dia-tag'); return t ? t.getBoundingClientRect().height : 0; });
   afirmar(alt > 0 && alt < 30, 'etiqueta do horário quebrou em várias linhas (' + alt + 'px)');
+  const opc = await page.locator('.um-prod .opc-card li').allTextContents();
+  afirmar(opc.length === 2 && /Prato A/.test(opc[0]), 'opções do dia não aparecem no card: ' + JSON.stringify(opc));
   if (process.env.FOTO) await page.screenshot({ path: '/tmp/um-prod-' + page.viewportSize().width + '.png' });
 };

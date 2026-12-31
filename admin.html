@@ -1583,7 +1583,23 @@
   var filaCupom = Promise.resolve();
   function imprimirCupons(lista, motivo){
     if (!lista || !lista.length) return filaCupom;
-    filaCupom = filaCupom.then(function(){ return new Promise(function(fim){
+    var imp = cfgTermica().impressora;
+    if (imp) {
+      filaCupom = filaCupom.then(function(){
+        var feitos = [];
+        return qzImprimirCupons(lista, imp, feitos).then(function(){ lista.forEach(function(p){ marcarCupom(p.id, motivo); }); }, function(e){
+          var faltam = lista.filter(function(p){ return feitos.indexOf(p) < 0; });
+          avisoQz("Não foi pela impressora \"" + imp + "\" (" + qzErro(e) + "). Abrindo a janela de impressão.");
+          return faltam.length ? cupomPeloChrome(faltam, motivo) : null;
+        });
+      }).catch(function(){});
+      return filaCupom;
+    }
+    filaCupom = filaCupom.then(function(){ return cupomPeloChrome(lista, motivo); }).catch(function(){});
+    return filaCupom;
+  }
+  function cupomPeloChrome(lista, motivo){
+    return new Promise(function(fim){
       var fr = null, feito = false, acabar = function(){ if (feito) return; feito = true; setTimeout(function(){ if (fr) fr.remove(); fim(); }, 500); };
       try {
         var corpo = lista.map(cupomPedido).join("");
@@ -1597,9 +1613,56 @@
         setTimeout(acabar, 60000); // reserva: navegador que não avisa o fim da impressão
         lista.forEach(function(p){ marcarCupom(p.id, motivo); });
       } catch (x) { acabar(); }
-    }); }).catch(function(){});
-    return filaCupom;
+    });
   }
+  /* QZ Tray: o programa no computador da impressora que mostra as impressoras e imprime direto nelas */
+  var qzConexao = null;
+  function qzErro(e){ var m = e && (e.message || e) || ""; return /Unable to establish|connect|websocket/i.test(m) ? "QZ Tray fechado ou não instalado" : String(m).slice(0, 120); }
+  var qzReconexao = null;
+  function qzPronto(){
+    if (window.qz && window.qz.websocket.isActive()) return Promise.resolve(window.qz);
+    if (qzConexao) return qzConexao.then(function(qz){
+      if (qz.websocket.isActive()) return qz;
+      if (!qzReconexao) qzReconexao = qz.websocket.connect({ retries: 1, delay: 1 }).then(function(){ qzReconexao = null; return qz; }, function(e){ qzReconexao = null; throw e; });
+      return qzReconexao;
+    });
+    qzConexao = carregarScript("vendor/qz-tray-2.3.0.js").then(function(){
+      var qz = window.qz;
+      qz.api.setPromiseType(function(f){ return new Promise(f); });
+      qz.security.setCertificatePromise(function(ok, falha){ fetch("vendor/qz-certificado.txt", {cache: "no-store"}).then(function(r){ return r.ok ? r.text() : Promise.reject(new Error("certificado")); }).then(ok, falha); });
+      qz.security.setSignatureAlgorithm("SHA512");
+      qz.security.setSignaturePromise(function(paraAssinar){ return function(ok){
+        // sem a chave cadastrada, devolve vazio: o QZ Tray pergunta "Permitir?" e a impressão continua
+        sb.functions.invoke("qz-assinar", { body: paraAssinar }).then(function(r){ ok(r.error || typeof r.data !== "string" ? "" : r.data); }, function(){ ok(""); });
+      }; });
+      return qz.websocket.isActive() ? qz : qz.websocket.connect({ retries: 1, delay: 1 }).then(function(){ return qz; });
+    }).catch(function(e){ qzConexao = null; throw e; });
+    return qzConexao;
+  }
+  function cupomImagem(p){
+    // desenha o cupom numa caixa fora da tela (mesmo HTML/CSS do cupom do Chrome) e vira imagem
+    return carregarScript("vendor/html2canvas-1.4.1.min.js").then(function(){ return new Promise(function(ok, falha){
+      var fr = document.createElement("iframe"); fr.title = "cupom-qz"; fr.setAttribute("aria-hidden", "true");
+      fr.style.cssText = "position:fixed;left:-3000px;top:0;width:302px;height:2000px;border:0";
+      document.body.appendChild(fr);
+      var d = fr.contentWindow.document;
+      d.open(); d.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><style>' + CSS_CUPOM + 'body{width:302px}</style></head><body>' + cupomPedido(p) + '</body></html>'); d.close();
+      setTimeout(function(){
+        var alt = Math.ceil(d.body.getBoundingClientRect().height) + 4; // só a altura do cupom (não gasta papel em branco)
+        window.html2canvas(d.body, { scale: 2.5, backgroundColor: "#ffffff", logging: false, windowWidth: 302, height: alt, windowHeight: alt }).then(function(cv){ fr.remove(); ok({ b64: cv.toDataURL("image/png").split(",")[1], alturaMm: Math.ceil(cv.height / cv.width * 72) }); }, function(e){ fr.remove(); falha(e); });
+      }, 80);
+    }); });
+  }
+  function comPrazo(prom, ms){ return Promise.race([prom, new Promise(function(_, falha){ setTimeout(function(){ falha(new Error("a impressora não respondeu em " + Math.round(ms / 1000) + " s")); }, ms); })]); }
+  function qzImprimirCupons(lista, impressora, feitos){
+    return comPrazo(qzPronto(), 15000).then(function(qz){
+      return lista.reduce(function(prom, p){ return prom.then(function(){ return cupomImagem(p).then(function(img){
+        var cfg = qz.configs.create(impressora, { units: "mm", size: { width: 72, height: img.alturaMm }, scaleContent: true, colorType: "blackwhite", interpolation: "nearest-neighbor", margins: 0, jobName: "Cupom " + (p.numero || "") });
+        return comPrazo(qz.print(cfg, [{ type: "pixel", format: "image", flavor: "base64", data: img.b64 }]), 60000).then(function(){ if (feitos) feitos.push(p); });
+      }); }); }, Promise.resolve());
+    });
+  }
+  function avisoQz(t){ var m = document.getElementById("tmMsg"); if (m) m.textContent = t; try { console.warn(t); } catch (x) {} }
   function cfgTermica(){ try { return JSON.parse(localStorage.getItem("dm_termica") || "{}") || {}; } catch (x) { return {}; } }
   function salvarTermica(c){ try { localStorage.setItem("dm_termica", JSON.stringify(c)); } catch (x) {} }
   function cuponsFeitos(){ try { return JSON.parse(localStorage.getItem("dm_termica_feitos") || "{}") || {}; } catch (x) { return {}; } }
@@ -1631,8 +1694,10 @@
       '<p class="dica" style="margin-top:0">Vale só para este computador e este navegador. Ligue apenas no computador que está ligado à impressora térmica. O botão "🧾 Cupom" em cada pedido funciona em qualquer computador.</p>' +
       '<label class="chk"><input type="checkbox" id="tmChegar"' + (c.chegar ? ' checked' : '') + '> Imprimir sozinho quando <b>chegar pedido novo</b></label>' +
       '<label class="chk"><input type="checkbox" id="tmConfirmar"' + (c.confirmar ? ' checked' : '') + '> Imprimir sozinho quando o pedido for <b>Confirmado</b> (por qualquer pessoa da equipe)</label>' +
+      '<div class="barra-acoes" style="margin-top:10px;align-items:end"><div class="cresce" style="max-width:360px"><label for="tmImp">Impressora do cupom</label><select id="tmImp"><option value="">Escolher na janela de impressão do Chrome</option>' + (c.impressora ? '<option value="' + esc(c.impressora) + '" selected>' + esc(c.impressora) + '</option>' : '') + '</select></div><button class="btn sec" type="button" id="tmBuscar">🔎 Procurar impressoras</button></div>' +
+      '<p class="dica" style="margin:6px 0 0">A lista vem do <b>QZ Tray</b> instalado neste computador (como o Gestor do iFood). Escolhendo uma impressora, o cupom sai direto nela, sem janela. Se o QZ Tray estiver fechado, abre a janela do Chrome.</p>' +
       '<div class="barra-acoes" style="margin-top:10px"><button class="btn sec" type="button" id="tmTeste">🧾 Imprimir cupom de teste</button><span class="dica" id="tmMsg"></span></div>' +
-      '<details style="margin-top:10px"><summary><b>Para imprimir sem a janela de impressão</b></summary><ol class="dica" style="margin:8px 0 0 18px;padding:0">' +
+      '<details style="margin-top:10px"><summary><b>Sem o QZ Tray: imprimir sem a janela do Chrome</b></summary><ol class="dica" style="margin:8px 0 0 18px;padding:0">' +
       '<li>No Windows, deixe a impressora térmica como <b>impressora padrão</b> (papel 80 mm).</li>' +
       '<li>Crie um atalho do Chrome com <code>--kiosk-printing</code> no fim do destino, ex.: <code>"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing https://encomendas.dimercatto.com.br/admin.html</code></li>' +
       '<li>Feche todas as janelas do Chrome e abra o painel por esse atalho. Deixe-o aberto (pode ficar minimizado).</li>' +
@@ -1642,6 +1707,17 @@
     var chg = document.getElementById("tmChegar"); if (!chg) return;
     var salvar = function(){ var c = cfgTermica(); c.chegar = chg.checked; var conf = document.getElementById("tmConfirmar").checked; if (conf && !c.confirmar) c.confirmar_desde = new Date(Date.now() - 300000).toISOString(); c.confirmar = conf; salvarTermica(c); confDesde = null; document.getElementById("tmMsg").textContent = "Salvo neste computador."; };
     chg.onchange = salvar; document.getElementById("tmConfirmar").onchange = salvar;
+    var sel = document.getElementById("tmImp"), msg = document.getElementById("tmMsg");
+    sel.onchange = function(){ var c = cfgTermica(); if (sel.value) c.impressora = sel.value; else delete c.impressora; salvarTermica(c); msg.textContent = sel.value ? "Cupom vai direto para \"" + sel.value + "\"." : "Cupom abre a janela de impressão do Chrome."; };
+    document.getElementById("tmBuscar").onclick = function(){
+      var b = this; b.disabled = true; msg.textContent = "Procurando no QZ Tray…";
+      qzPronto().then(function(qz){ return Promise.all([qz.printers.find(), qz.printers.getDefault().catch(function(){ return ""; })]); }).then(function(r){
+        var lista = Array.isArray(r[0]) ? r[0] : [r[0]], padrao = r[1] || "", atual = cfgTermica().impressora || "";
+        sel.innerHTML = '<option value="">Escolher na janela de impressão do Chrome</option>' + lista.map(function(n){ return '<option value="' + esc(n) + '"' + (n === atual ? ' selected' : '') + '>' + esc(n) + (n === padrao ? ' (padrão)' : '') + '</option>'; }).join("");
+        if (!atual && padrao) { sel.value = padrao; sel.onchange(); }
+        msg.textContent = lista.length + " impressora(s) encontrada(s)." + (padrao ? " Padrão do Windows: " + padrao + "." : "");
+      }, function(e){ msg.textContent = "Não achei o QZ Tray (" + qzErro(e) + "). Abra o QZ Tray neste computador e tente de novo."; }).then(function(){ b.disabled = false; });
+    };
     document.getElementById("tmTeste").onclick = function(){
       imprimirCupons([{ id: 0, numero: "TESTE", status: "confirmado", modalidade: "retirada", data_desejada: hojeISO(), horario: "12h às 13h", cliente_nome: "Cupom de teste", cliente_whatsapp: "", pagamento: "Pix", criado_em: new Date().toISOString(), total_centavos: 3890, pedido_itens: [{ nome: "Marmita (exemplo)", codigo: "000", quantidade: 1, unidade: "un", subtotal_centavos: 3890, opcao: "Prato do dia" }] }], "teste");
     };

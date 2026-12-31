@@ -302,3 +302,39 @@ module.exports['térmica: imprime sozinho ao chegar e ao confirmar'] = async ({ 
   afirmar(await page.isChecked('#tmChegar') && await page.isChecked('#tmConfirmar'), 'opções da térmica não aparecem marcadas');
   if (process.env.FOTO) { await page.locator('#cardTermica').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/termica-cfg-' + page.viewportSize().width + '.png' }); }
 };
+
+// QZ Tray simulado: lista de impressoras e impressão direta
+const QZ_FALSO = falhar => `window.__qzJobs = [];
+window.qz = { api: { setPromiseType(){} }, security: { setCertificatePromise(){}, setSignatureAlgorithm(){}, setSignaturePromise(){} },
+  websocket: { _a: false, isActive(){ return this._a; }, connect(){ ${falhar ? "return Promise.reject(new Error('Unable to establish connection with QZ'));" : "this._a = true; return Promise.resolve();"} } },
+  printers: { find(){ return Promise.resolve(['Microsoft Print to PDF', 'TERMICA COZINHA', 'EPSON TM-T20']); }, getDefault(){ return Promise.resolve('TERMICA COZINHA'); } },
+  configs: { create(n, o){ return { n, o }; } },
+  print(cfg, data){ window.__qzJobs.push({ impressora: cfg.n, largura: cfg.o.size.width, altura: cfg.o.size.height, tipo: data[0].type + '/' + data[0].format, tam: data[0].data.length }); window.__qzImg = data[0].data; return Promise.resolve(); } };`;
+async function comQz(page, falhar) {
+  await page.route('**/vendor/qz-tray-2.3.0.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: QZ_FALSO(falhar) }));
+}
+module.exports['térmica: QZ Tray lista as impressoras e imprime direto na escolhida'] = async ({ page, base }) => {
+  await comQz(page);
+  await vigiarCupons(page);
+  await abrirPainel(page, base, 'admin');
+  await page.locator('[data-aba="config"]').click();
+  await page.locator('#tmBuscar').click();
+  await page.waitForFunction(() => document.querySelectorAll('#tmImp option').length === 4, null, { timeout: 8000 });
+  afirmar(await page.inputValue('#tmImp') === 'TERMICA COZINHA', 'devia já escolher a impressora padrão');
+  afirmar(await page.locator('#tmImp option', { hasText: '(padrão)' }).count() === 1, 'faltou marcar a padrão');
+  if (process.env.FOTO) { await page.locator('#cardTermica').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/qz-cfg-' + page.viewportSize().width + '.png' }); }
+  await page.selectOption('#tmImp', 'EPSON TM-T20');
+  await page.locator('#tmTeste').click();
+  await page.waitForFunction(() => window.__qzJobs.length === 1, null, { timeout: 8000 });
+  const j = await page.evaluate(() => window.__qzJobs[0]);
+  afirmar(j.impressora === 'EPSON TM-T20' && j.largura === 72 && j.altura > 60 && j.altura < 200 && j.tipo === 'pixel/image' && j.tam > 1000, 'impressão direta errada: ' + JSON.stringify(j));
+  afirmar(await page.evaluate(() => window.__cupons.length) === 0, 'não devia abrir a janela do Chrome');
+  if (process.env.FOTO) require('fs').writeFileSync('/tmp/qz-cupom-img.png', Buffer.from(await page.evaluate(() => window.__qzImg), 'base64'));
+};
+module.exports['térmica: sem QZ Tray, cai na janela do Chrome'] = async ({ page, base }) => {
+  await comQz(page, true);
+  await vigiarCupons(page, { impressora: 'TERMICA COZINHA' });
+  await abrirPainel(page, base, 'admin');
+  await page.locator('[data-cupom]').first().click();
+  await page.waitForFunction(() => window.__cupons.length > 0, null, { timeout: 8000 });
+};

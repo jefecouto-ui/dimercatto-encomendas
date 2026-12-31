@@ -290,6 +290,7 @@
   .tab-perm th{text-align:center}.tab-perm td:not(:first-child){text-align:center}
   .tab-perm td:first-child{white-space:normal}
   .tab-perm input{width:22px;height:22px}
+  @media (max-width:600px){ .tab-camp thead{display:none} .tab-camp tr{display:block;padding:10px 0;border-bottom:1px solid #eee} .tab-camp td{display:block;border:0!important;padding:2px 0!important} .tab-camp td.num{text-align:left} }
   .tab-perm .rc{display:none}
   @media (max-width:600px){ .tab-perm td,.tab-perm th{padding:8px 4px} .tab-perm .rl{display:none} .tab-perm .rc{display:inline} .tab-perm td:first-child{font-size:14px} }
   .tab-perm tr.grupo td{background:#f6efe8;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
@@ -443,6 +444,24 @@
 </dialog>
 
 <!-- Formulário de categoria -->
+<dialog id="dlgCamp">
+  <form method="dialog" id="formCamp">
+    <h2 id="dlgCampTitulo">Campanha</h2>
+    <div class="grade">
+      <div><label for="kNome">Nome</label><input type="text" id="kNome" maxlength="60" placeholder="Ex.: Natal 2027"></div>
+      <div><label for="kPrefixo">Prefixo do pedido <span class="dica">2 a 5 letras</span></label><input type="text" id="kPrefixo" maxlength="5" placeholder="NAT"></div>
+      <div><label for="kDe">Aparece na loja de</label><input type="datetime-local" id="kDe"></div>
+      <div><label for="kAte">até</label><input type="datetime-local" id="kAte"></div>
+      <div><label for="kPrazo">Aceita pedidos até</label><input type="datetime-local" id="kPrazo"></div>
+      <div><label for="kDatas">Datas de retirada <span class="dica">separe por vírgula</span></label><input type="text" id="kDatas" placeholder="24/12, 31/12"></div>
+    </div>
+    <label for="kTitulo" style="margin-top:12px">Título do destaque na loja</label><input type="text" id="kTitulo" maxlength="80" placeholder="Encomendas de Natal">
+    <label for="kTexto" style="margin-top:12px">Texto do destaque <span class="dica">opcional</span></label><textarea id="kTexto" rows="2" maxlength="240"></textarea>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="kAtiva"> Campanha ligada</label>
+    <p class="msg erro" id="kErro" hidden></p>
+    <div class="barra-acoes" style="margin-top:14px"><button class="btn" type="button" id="kSalvar">Salvar</button><button class="btn sec" type="button" id="kCancelar">Cancelar</button></div>
+  </form>
+</dialog>
 <dialog id="dlgCategoria">
   <form method="dialog" id="formCategoria" novalidate>
     <h2 id="dlgCategoriaTitulo">Categoria</h2>
@@ -458,6 +477,7 @@
     </div>
     <p class="dica" style="margin:4px 0 0">Vale para todos os produtos da categoria (ex.: Almoço 11:30 às 15:00). Fora desse horário o cliente só consegue pedir para outro dia.</p>
     <div class="grade" style="margin-top:12px">
+      <div id="cCampBox"><label for="cCamp">Campanha</label><select id="cCamp"><option value="">Dia a dia (sempre na loja)</option></select></div>
       <div><label for="cLayout">Como mostrar os produtos</label><select id="cLayout"><option value="">Cards com foto</option><option value="lista">Lista (estilo cardápio)</option></select></div>
     </div>
     <label for="cAviso" style="margin-top:12px">Aviso para o cliente nesta categoria <span class="dica">opcional, ex.: produtos de peso variável</span></label>
@@ -598,8 +618,10 @@
       sb.from("categorias").select("*").order("ordem").order("nome"),
       sb.from("produtos").select("*").order("ordem").order("nome"),
       sb.from("configuracoes").select("chave,valor"),
-      sb.from("produtos_fornecedor").select("produto_id,codigo_fornecedor")
+      sb.from("produtos_fornecedor").select("produto_id,codigo_fornecedor"),
+      sb.from("campanhas").select("*").order("id", { ascending: false })
     ]).then(function(r){
+      S.temCampanhas = !r[4].error; S.campanhas = r[4].data || [];
       S.categorias = r[0].data || []; S.produtos = r[1].data || [];
       S.codForn = {}; (r[3].data || []).forEach(function(x){ S.codForn[x.produto_id] = x.codigo_fornecedor; });
       S.config = {}; (r[2].data || []).forEach(function(c){ S.config[c.chave] = c.valor; });
@@ -2450,6 +2472,9 @@
     document.getElementById("cAtivo").checked = c ? c.ativo : true;
     document.getElementById("cLayout").value = c && c.layout === "lista" ? "lista" : "";
     document.getElementById("cAviso").value = c && c.aviso ? c.aviso : "";
+    var cc = document.getElementById("cCamp"); document.getElementById("cCampBox").hidden = !S.temCampanhas;
+    cc.innerHTML = '<option value="">Dia a dia (sempre na loja)</option>' + (S.campanhas || []).map(function(k){ return '<option value="' + k.id + '">' + esc(k.nome) + '</option>'; }).join("");
+    cc.value = c && c.campanha_id ? String(c.campanha_id) : "";
     document.getElementById("cDe").value = c && c.pedido_de ? String(c.pedido_de).slice(0,5) : "";
     document.getElementById("cAte").value = c && c.pedido_ate ? String(c.pedido_ate).slice(0,5) : "";
     document.getElementById("cErro").hidden = true;
@@ -2485,6 +2510,7 @@
     var dados = { nome: nome, icone: selIcone.value, ordem: parseInt(document.getElementById("cOrdem").value,10) || 0, ativo: document.getElementById("cAtivo").checked,
       pedido_de: document.getElementById("cDe").value || null, pedido_ate: document.getElementById("cAte").value || null,
       layout: document.getElementById("cLayout").value || null, aviso: document.getElementById("cAviso").value.trim() || null, foto_url: capaUrl };
+    if (S.temCampanhas) dados.campanha_id = document.getElementById("cCamp").value ? +document.getElementById("cCamp").value : null;
     if (dados.pedido_de && dados.pedido_ate && dados.pedido_de >= dados.pedido_ate) { er.textContent = "O horário inicial precisa ser antes do final."; er.hidden = false; return; }
     var q = editCat ? sb.from("categorias").update(dados).eq("id", editCat.id).select() : sb.from("categorias").insert(dados).select();
     q.then(function(r){
@@ -2538,6 +2564,7 @@
     h += '<div><label for="cfgFrGratis">Frete grátis a partir de (R$) <span class="dica">vazio = nunca</span></label><input type="text" id="cfgFrGratis" inputmode="decimal" value="' + rs(fr.gratis_acima_centavos) + '"></div>';
     h += '<div><label for="cfgFrMin">Pedido mínimo para entrega (R$) <span class="dica">vazio = sem mínimo</span></label><input type="text" id="cfgFrMin" inputmode="decimal" value="' + rs(fr.minimo_entrega_centavos) + '"></div></div></div>';
     h += '<div id="cfgMsg"></div><button class="btn" type="submit">Salvar configurações</button></form>';
+    if (S.temCampanhas && pode("aba_config")) h += '<div class="card" style="margin-top:20px" id="cardCamp"><h2>Campanhas</h2><p class="dica" style="margin-top:0">Natal, Páscoa… aparecem por cima do dia a dia, com prazo e datas próprios. Ligue as categorias em Produtos → Editar categoria → Campanha.</p><div id="campLista"></div><div class="barra-acoes" style="margin-top:10px"><button class="btn" type="button" id="campNova">+ Nova campanha</button></div></div>';
     if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardPerm"><h2>Permissões por perfil</h2><p class="dica" style="margin-top:0">Marque o que cada perfil pode acessar. O administrador sempre acessa tudo. O que for desmarcado some do painel e o sistema também recusa.</p><div id="permTabela"><p class="vazio">Carregando…</p></div></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Equipe com acesso ao painel</h2><div id="equipeLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><div class="cresce"><label for="eqEmail">E-mail</label><input type="email" id="eqEmail"></div><div class="cresce"><label for="eqNome">Nome</label><input type="text" id="eqNome"></div><div><label for="eqPapel">Acesso</label><select id="eqPapel"><option value="atendente">Atendente</option><option value="vendedor">Vendedor</option><option value="gerente">Gerente (autoriza, cancela e exclui pedidos)</option><option value="admin">Administrador</option></select></div><button class="btn sec" type="button" id="eqAdd">Adicionar</button></div><p class="dica">Só administradores incluem ou removem pessoas. Depois de incluída, a pessoa entra em "Primeiro acesso? Crie sua senha" com o mesmo e-mail. E-mails fora da equipe não conseguem criar senha.</p></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Vendedores</h2><p class="dica" style="margin-top:0">O link do vendedor é o da loja com <strong>?v=código</strong>. Só códigos cadastrados e ativos são gravados no pedido. O administrador pode trocar o código (muda o link e o QR; os pedidos acompanham). <strong>WhatsApp próprio</strong> (opcional): os pedidos e a Ajuda pelo link da vendedora vão para o celular dela; o pedido continua caindo no painel. Em branco, usa o WhatsApp da loja.</p><div id="vendLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" id="vendForm" style="margin-top:10px"><div class="cresce"><label for="vdCod">Código (opcional, ex.: ana)</label><input type="text" id="vdCod" maxlength="30" autocapitalize="off" placeholder="Gerado pelo nome"></div><div class="cresce"><label for="vdNome">Nome</label><input type="text" id="vdNome" maxlength="80"></div><div class="cresce"><label for="vdGrupo">Grupo</label><input type="text" id="vdGrupo" maxlength="60" list="vGrupos" placeholder="Escolha ou digite"></div><button class="btn sec" type="button" id="vdAdd">Adicionar</button></div></div>';
@@ -2566,7 +2593,7 @@
     document.getElementById("btnBackup").onclick = baixarBackup;
     mostrarUltimoBackup();
     if (S.papel !== "admin") { ["eqAdd","vdAdd"].forEach(function(id){ var b = document.getElementById(id); b.disabled = true; b.title = "Somente administradores"; }); }
-    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); }
+    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); } if (document.getElementById("cardCamp")) listarCampanhas();
   }
   function ddmmParaISO(t){
     var m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null;
@@ -2665,6 +2692,59 @@
       listasCfg.frete = JSON.parse(JSON.stringify(S.config.frete || {ativo:false, faixas:[]})); desenharFrFaixas();
       msg.innerHTML = '<div class="msg ok">Configurações salvas. A loja já está usando os novos dados.</div>';
     });
+  }
+  // ===== Campanhas (sazonais, por cima da loja do dia a dia) =====
+  function situacaoCamp(k){
+    var agora = Date.now();
+    if (!k.ativa) return ["Desligada", "#777"];
+    if (k.vitrine_de && agora < Date.parse(k.vitrine_de)) return ["Agendada", "#8a6d1f"];
+    if (k.vitrine_ate && agora > Date.parse(k.vitrine_ate)) return ["Encerrada", "#777"];
+    if (k.prazo_em && agora > Date.parse(k.prazo_em)) return ["Na loja · pedidos encerrados", "#a33"];
+    return ["Na loja", "#2e7d32"];
+  }
+  function dtLocal(iso){ if (!iso) return ""; var d = new Date(Date.parse(iso) - 3 * 3600e3); return d.toISOString().slice(0, 16); }
+  function isoBahia(v){ return v ? v + ":00-03:00" : null; }
+  function dataBR(iso){ return iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"; }
+  function listarCampanhas(){
+    var box = document.getElementById("campLista"); if (!box) return;
+    var ks = S.campanhas || [];
+    box.innerHTML = ks.length ? '<div class="tabela"><table class="tab-camp"><thead><tr><th style="text-align:left">Campanha</th><th>Situação</th><th>Na loja</th><th>Pedidos até</th><th>Categorias</th><th></th></tr></thead><tbody>' + ks.map(function(k){
+      var st = situacaoCamp(k), cats = S.categorias.filter(function(c){ return c.campanha_id === k.id; }).length;
+      return '<tr><td><strong>' + esc(k.nome) + '</strong> <span class="dica">' + esc(k.prefixo) + '-</span></td><td><span style="color:' + st[1] + ';font-weight:700">' + st[0] + '</span></td><td>' + dataBR(k.vitrine_de) + ' → ' + dataBR(k.vitrine_ate) + '</td><td>' + dataBR(k.prazo_em) + '</td><td class="num">' + cats + '</td><td class="num"><button class="btn sec peq" type="button" data-campedit="' + k.id + '">Editar</button></td></tr>';
+    }).join("") + '</tbody></table></div>' : '<p class="vazio">Nenhuma campanha cadastrada.</p>';
+    box.querySelectorAll("[data-campedit]").forEach(function(b){ b.onclick = function(){ abrirCampanha(ks.filter(function(k){ return k.id === +b.dataset.campedit; })[0]); }; });
+    document.getElementById("campNova").onclick = function(){ abrirCampanha(null); };
+  }
+  function abrirCampanha(k){
+    var d = document.getElementById("dlgCamp"), g = function(id){ return document.getElementById(id); }, er = g("kErro");
+    g("dlgCampTitulo").textContent = k ? "Editar campanha" : "Nova campanha"; er.hidden = true;
+    g("kNome").value = k ? k.nome : ""; g("kPrefixo").value = k ? k.prefixo : "";
+    g("kDe").value = dtLocal(k && k.vitrine_de); g("kAte").value = dtLocal(k && k.vitrine_ate); g("kPrazo").value = dtLocal(k && k.prazo_em);
+    g("kDatas").value = k ? (k.datas_retirada || []).map(function(x){ return x.slice(8, 10) + "/" + x.slice(5, 7); }).join(", ") : "";
+    g("kTitulo").value = k && k.destaque_titulo || ""; g("kTexto").value = k && k.destaque_texto || ""; g("kAtiva").checked = k ? k.ativa : true;
+    g("kCancelar").onclick = function(){ d.close(); };
+    g("kSalvar").onclick = function(){
+      var erro = function(t){ er.textContent = t; er.hidden = false; };
+      var nome = g("kNome").value.trim(), pre = g("kPrefixo").value.trim().toUpperCase().normalize("NFD").replace(/[^A-Z]/g, "");
+      if (nome.length < 2) return erro("Informe o nome da campanha.");
+      if (!/^[A-Z]{2,5}$/.test(pre)) return erro("O prefixo precisa ter de 2 a 5 letras (ex.: NAT, PASC).");
+      if (g("kDe").value && g("kAte").value && g("kAte").value <= g("kDe").value) return erro("O fim da campanha na loja precisa ser depois do início.");
+      var ano = (g("kDe").value || g("kPrazo").value || new Date().toISOString()).slice(0, 4), datas = [], ruim = [];
+      g("kDatas").value.split(/[,;\s]+/).filter(Boolean).forEach(function(t){
+        var m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/); if (!m) { ruim.push(t); return; }
+        var iso = (m[3] || ano) + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+        if (isNaN(Date.parse(iso))) ruim.push(t); else if (datas.indexOf(iso) < 0) datas.push(iso);
+      });
+      if (ruim.length) return erro("Data de retirada inválida: " + ruim.join(", ") + ". Use dia/mês, ex.: 24/12.");
+      var dados = { nome: nome, prefixo: pre, vitrine_de: isoBahia(g("kDe").value), vitrine_ate: isoBahia(g("kAte").value), prazo_em: isoBahia(g("kPrazo").value), datas_retirada: datas.sort(), destaque_titulo: g("kTitulo").value.trim() || null, destaque_texto: g("kTexto").value.trim() || null, ativa: g("kAtiva").checked };
+      g("kSalvar").disabled = true;
+      (k ? sb.from("campanhas").update(dados).eq("id", k.id) : sb.from("campanhas").insert(dados)).select("*").then(function(r){
+        g("kSalvar").disabled = false;
+        if (r.error || !r.data || !r.data.length) return erro(r.error ? erroTxt(r.error) : "Sem permissão para alterar campanhas.");
+        d.close(); return carregarBase().then(listarCampanhas);
+      });
+    };
+    d.showModal();
   }
   function carregarPermissoes(){
     var box = document.getElementById("permTabela"); if (!box) return;

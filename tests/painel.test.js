@@ -15,6 +15,7 @@ async function abrirPainel(page, base, papel, opts = {}) {
   await simularSupabase(page, [
     ['/auth/v1/user', user],
     ['/rpc/', (u, req) => { estado.rpc.push({ u, corpo: req.postData() }); return { json: u.includes('definir_vendedor_pedido') ? { vendedor: 'vendab' } : {} }; }],
+    ['/campanhas', (u, req) => { if (req.method() !== 'GET') { estado.camp = (estado.camp || []).concat({ m: req.method(), u: decodeURIComponent(u), corpo: req.postData() }); return { json: [Object.assign({ id: 9 }, JSON.parse(req.postData() || '{}'))] }; } return { json: opts.campanhas || [] }; }],
     ['/permissoes_perfil', (u, req) => { estado.perm = (estado.perm || []).concat({ u, metodo: req.method(), corpo: req.postData() }); return req.method() === 'POST' ? { json: [{ papel: 'atendente' }] } : { json: opts.permissoes || [] }; }],
     ['/equipe', [{ email: user.email, nome: 'Pessoa Teste', papel }]],
     ['/vendedores', VENDEDORES],
@@ -208,4 +209,22 @@ module.exports['lote: seleciona todos de qualquer situação'] = async ({ page, 
     const marcados = await page.locator('[data-selped]:checked').count();
     afirmar(marcados === esperado && marcados > 0, st + ': marcou ' + marcados + ', esperado ' + esperado);
   }
+};
+module.exports['campanhas: cadastrar campanha e ligar categoria'] = async ({ page, base }) => {
+  const est = await abrirPainel(page, base, 'admin', { campanhas: [{ id: 3, nome: 'Natal 2026', prefixo: 'NAT', vitrine_de: '2026-11-20T03:00:00Z', vitrine_ate: '2026-12-25T03:00:00Z', prazo_em: '2026-12-23T15:00:00Z', datas_retirada: ['2026-12-24'], ativa: true }] });
+  await page.locator('[data-aba="config"]').click();
+  await page.waitForSelector('#cardCamp [data-campedit="3"]', { timeout: 8000 });
+  afirmar(/Encerrada/.test(await page.locator('#cardCamp').innerText()), 'Natal 2026 deveria aparecer como Encerrada');
+  if (process.env.FOTO) { await page.locator('#cardCamp').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/camp2-' + page.viewportSize().width + '.png' }); }
+  await page.locator('#campNova').click();
+  await page.fill('#kNome', 'Páscoa 2027'); await page.fill('#kPrefixo', 'pasc');
+  await page.fill('#kDe', '2027-03-01T08:00'); await page.fill('#kAte', '2027-03-29T23:59'); await page.fill('#kPrazo', '2027-03-26T12:00');
+  await page.fill('#kDatas', '27/03, 28/3');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/campdlg-' + page.viewportSize().width + '.png' });
+  await page.locator('#kSalvar').click();
+  await page.waitForFunction(() => !document.getElementById('dlgCamp').open);
+  const c = (est.camp || []).find(x => x.m === 'POST');
+  afirmar(c, 'não gravou a campanha');
+  const d = JSON.parse(c.corpo);
+  afirmar(d.prefixo === 'PASC' && d.prazo_em === '2027-03-26T12:00:00-03:00' && JSON.stringify(d.datas_retirada) === '["2027-03-27","2027-03-28"]', 'dados errados: ' + c.corpo);
 };

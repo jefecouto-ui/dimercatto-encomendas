@@ -126,3 +126,35 @@ module.exports['balcão: pedido novo não traz endereço, data nem pagamento do 
   afirmar(vals.every(v => v === ''), 'dados do cliente anterior apareceram: ' + vals.join(' / '));
   afirmar(await page.locator('.opcao.sel, [aria-pressed="true"]').filter({ hasText: 'Pix' }).count() === 0, 'pagamento do cliente anterior veio marcado');
 };
+const catsCamp = (camp) => [Object.assign({}, F.categorias[0], { campanha_id: 7 }), Object.assign({}, F.categorias[1], { campanha_id: null })];
+const campanha = extra => Object.assign({ id: 7, nome: 'Páscoa 2099', prefixo: 'PASC', vitrine_de: '2020-01-01T03:00:00Z', vitrine_ate: '2099-12-31T03:00:00Z', prazo_em: '2099-12-30T15:00:00Z', datas_retirada: ['2099-12-28', '2099-12-29'] }, extra || {});
+module.exports['campanhas: não mistura campanha com o dia a dia e usa as datas da campanha'] = async ({ page, base }) => {
+  await abrir(page, base, [['/campanhas', [campanha()]], ['/categorias', catsCamp()]]);
+  await abrirCategoria(page, 'Kits de Ceia');
+  afirmar(/Páscoa 2099/.test(await page.locator('.aviso-cat').first().innerText()), 'categoria da campanha deveria mostrar o aviso com prazo e datas');
+  await page.locator('[data-acao="mais"]:visible, .btn-add:visible').first().click();
+  await page.evaluate(() => { location.hash = 'categoria-2'; });
+  await page.waitForSelector('text=Coxinha Teste (cento)', { timeout: 8000 });
+  const antes = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('dm_encomenda_v1')).carrinho).length);
+  await page.locator('[data-acao="mais"]:visible, .btn-add:visible').first().click();
+  const depois = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('dm_encomenda_v1')).carrinho).length);
+  afirmar(antes === 1 && depois === 1, 'deixou misturar campanha com dia a dia (' + antes + '→' + depois + ')');
+  afirmar(/Finalize/.test(await page.locator('#toastAviso').innerText()), 'não avisou o cliente');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/mist-' + page.viewportSize().width + '.png' });
+  await page.locator('#barraBtn:visible, button:visible:has-text("Continuar")').first().click();
+  await page.waitForSelector('#fNome', { timeout: 8000 });
+  const t = await page.locator('body').innerText();
+  afirmar(/28\/12/.test(t) && /29\/12/.test(t) && !(await page.locator('#fData').count()), 'a data deveria ser só as da campanha');
+};
+module.exports['campanhas: fora do período some; prazo vencido mostra Encerrado'] = async ({ page, base }) => {
+  await abrir(page, base, [['/campanhas', [campanha({ vitrine_de: '2099-01-01T03:00:00Z' })]], ['/categorias', catsCamp()]]);
+  afirmar(await page.locator('.cat-tile', { hasText: 'Kits de Ceia' }).count() === 0, 'campanha agendada não deveria aparecer');
+  afirmar(await page.locator('.cat-tile', { hasText: 'Salgados' }).count() > 0, 'o dia a dia deveria continuar');
+  await page.close();
+};
+module.exports['campanhas: prazo vencido mostra Encerrado'] = async ({ page, base }) => {
+  await abrir(page, base, [['/campanhas', [campanha({ prazo_em: '2020-12-30T15:00:00Z' })]], ['/categorias', catsCamp()]]);
+  await abrirCategoria(page, 'Kits de Ceia');
+  afirmar(await page.locator('.btn-esg:visible', { hasText: 'Encerrado' }).count() > 0, 'produto da campanha encerrada deveria mostrar Encerrado');
+  afirmar(/encerrados/.test(await page.locator('.aviso-cat').first().innerText()), 'faltou o aviso de encerrada');
+};

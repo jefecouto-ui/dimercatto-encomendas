@@ -1012,6 +1012,17 @@
     return fetch(CFG.SUPABASE_URL + "/rest/v1/" + caminho, { method: opcoes.method || "GET", headers: h, body: opcoes.body ? JSON.stringify(opcoes.body) : undefined })
       .then(function(r){ return r.json().then(function(j){ if (!r.ok) { var e = new Error((j && (j.message || j.hint)) || "Erro"); e.dados = j; throw e; } return j; }); });
   }
+  function campanhaDe(p){ if (!p) return null; for (var i = 0; i < estado.categorias.length; i++) if (estado.categorias[i].id === p.categoria_id) return estado.campanhas[estado.categorias[i].campanha_id] || null; return null; }
+  function campFechada(k){ return !!(k && k.prazo_em && Date.now() >= Date.parse(k.prazo_em)); }
+  function campanhaDoCarrinho(){ var ks = Object.keys(estado.carrinho || {}); for (var i = 0; i < ks.length; i++) { var k = campanhaDe(produtoPorCodigo(codDe(ks[i]))); if (k) return k; } return null; }
+  function grupoCarrinho(){ var ks = Object.keys(estado.carrinho || {}); if (!ks.length) return undefined; var k = campanhaDe(produtoPorCodigo(codDe(ks[0]))); return k ? k.id : 0; }
+  function quandoBR(iso){ return new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(", ", " às ").replace(/:00$/, "h"); }
+  function avisoCampanhaCat(c){
+    var k = c && estado.campanhas && estado.campanhas[c.campanha_id]; if (!k) return "";
+    if (campFechada(k)) return '<div class="aviso-cat" role="note" style="border-color:#B42318"><span aria-hidden="true">⏰</span> Os pedidos de <strong>' + esc(k.nome) + '</strong> foram encerrados em ' + esc(quandoBR(k.prazo_em)) + '.</div>';
+    var t = []; if (k.prazo_em) t.push("pedidos até " + quandoBR(k.prazo_em)); if (k.datas_retirada && k.datas_retirada.length) t.push("retirada em " + k.datas_retirada.map(function(x){ return x.slice(8, 10) + "/" + x.slice(5, 7); }).join(", "));
+    return t.length ? '<div class="aviso-cat" role="note"><span aria-hidden="true">🗓️</span> <strong>' + esc(k.nome) + ':</strong> ' + esc(t.join(" · ")) + '. Faça um pedido separado para os itens do dia a dia.</div>' : "";
+  }
   function produtoPorCodigo(c){ for (var i=0;i<estado.produtos.length;i++) if (estado.produtos[i].codigo === c) return estado.produtos[i]; return null; }
   var SEP = "||";
   function codDe(k){ return String(k).split(SEP)[0]; }
@@ -1127,11 +1138,19 @@
     iniciarVisita();
     if (p.get("v")) { estado.vendedor = p.get("v").slice(0,60); estado.vendedorEm = Date.now(); guardar(); }
     Promise.all([
-      api("categorias?select=id,nome,icone,ordem,pedido_de,pedido_ate,layout,aviso,foto_url&ativo=eq.true&order=ordem.asc,nome.asc"),
+      api("categorias?select=id,nome,icone,ordem,pedido_de,pedido_ate,layout,aviso,foto_url,campanha_id&ativo=eq.true&order=ordem.asc,nome.asc"),
       api("produtos?select=codigo,nome,descricao,categoria_id,unidade,preco_centavos,minimo,incremento,maximo,valor_estimado,foto_url,ordem,destaque,selo,subcategoria,esgotado,antecedencia_dias,peso_unidade_g,opcoes,dias_semana,pedido_ate,pedido_de,composicao&ativo=eq.true&order=ordem.asc,nome.asc"),
-      api("configuracoes?select=chave,valor")
+      api("configuracoes?select=chave,valor"),
+      api("campanhas?select=id,nome,prefixo,vitrine_de,vitrine_ate,prazo_em,datas_retirada,destaque_titulo,destaque_texto").catch(function(){ return []; })
     ]).then(function(r){
-      estado.categorias = r[0];
+      // Campanhas: categoria de campanha fora do período some da loja; dia a dia (sem campanha) fica sempre
+      estado.campanhas = {}; (Array.isArray(r[3]) ? r[3] : []).forEach(function(k){ estado.campanhas[k.id] = k; });
+      var agoraC = Date.now();
+      estado.categorias = r[0].filter(function(c){
+        if (!c.campanha_id) return true;
+        var k = estado.campanhas[c.campanha_id];
+        return !!k && !(k.vitrine_de && agoraC < Date.parse(k.vitrine_de)) && !(k.vitrine_ate && agoraC > Date.parse(k.vitrine_ate));
+      });
       estado.produtos = r[1].map(function(x){ x.minimo = Number(x.minimo); x.incremento = Number(x.incremento); x.maximo = x.maximo == null ? null : Number(x.maximo); return x; });
       // categoria oculta no painel esconde também os produtos dela (inclusive dos Destaques e da busca)
       var catsVisiveis = {}; estado.categorias.forEach(function(c){ catsVisiveis[c.id] = 1; });
@@ -1327,6 +1346,7 @@
       subs.forEach(function(sb){ h += '<button type="button" class="sub-btn" data-sub="' + esc(sb) + '" aria-pressed="' + (estado.sub === sb) + '">' + (porDia && sb === hojeSub ? 'Hoje · ' : '') + esc(sb) + '</button>'; });
       h += '</div>';
     }
+    h += avisoCampanhaCat(c);
     if (c.aviso) h += '<div class="aviso-cat" role="note"><span aria-hidden="true">⚖️</span> ' + esc(c.aviso) + '</div>';
     if (c.layout === "lista") { h += '<div class="lista-prod">'; vis.forEach(function(p){ h += linhaLista(p); }); h += '</div>'; }
     else { h += '<div class="' + classeGrade(vis) + '">'; vis.forEach(function(p){ h += cartao(p); }); h += '</div>'; }
@@ -1394,6 +1414,7 @@
   }
   function controle(p, it){
     if (p.esgotado) return '<button type="button" class="btn-esg" disabled>Esgotado</button>';
+    if (campFechada(campanhaDe(p))) return '<button type="button" class="btn-esg" disabled>Encerrado</button>';
     if (p.dias_semana && p.dias_semana.length && foraJanelaHoje(p) && !(it && it.op)) { var jj = janela(p), agoraHm = hhmm(); return '<button type="button" class="btn-esg" disabled>' + (jj.de && agoraHm < jj.de ? 'Abre às ' + jj.de.replace(":", "h").replace(/h00$/, "h") : 'Encerrado hoje') + '</button>'; }
     if (temOpcoes(p) && !(it && it.op)) { var nq = qtdNoCarrinho(p.codigo); return nq ? '<button type="button" class="btn-add btn-opc-sel" data-escolher="' + esc(p.codigo) + '">' + nq + ' no pedido · alterar</button>' : '<button type="button" class="btn-add" data-escolher="' + esc(p.codigo) + '" aria-label="Escolher ' + esc(p.nome) + '">+ Escolher</button>'; }
     if ((!it || !it.q) && pesoLivre(p)) return '<div class="qtd zero"><button type="button" data-acao="menos" disabled aria-label="Diminuir ' + esc(p.nome) + '">−</button><label class="valor"><input class="qtd-in" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-qtdin="' + esc(p.codigo) + '" value="" placeholder="0,000" aria-label="Digite o peso em kg de ' + esc(p.nome) + ' (mínimo ' + esc(kg3(p.minimo)) + ' kg)"><span class="un">kg</span><small>digite o peso</small></label><button type="button" data-acao="mais" aria-label="Adicionar ' + esc(p.nome) + '">+</button></div>';
@@ -1409,6 +1430,12 @@
   function mudarQtd(codigo, acao){
     var p = produtoPorCodigo(codDe(codigo)); if (!p) return;
     if (p.esgotado) return;
+    var kp = campanhaDe(p);
+    if (campFechada(kp)) { avisar("Os pedidos de " + kp.nome + " foram encerrados."); return; }
+    if (!(estado.carrinho[codigo] && estado.carrinho[codigo].q) && (acao === "add" || acao === "mais")) {
+      var g = grupoCarrinho(), gp = kp ? kp.id : 0;
+      if (g !== undefined && g !== gp) { var kc = campanhaDoCarrinho(); avisar(gp ? "Item de " + kp.nome + " (outra data). Finalize antes o pedido da sacola." : "Sua sacola é de " + (kc ? kc.nome : "campanha") + " (outra data). Finalize esse pedido antes."); return; }
+    }
     var it = estado.carrinho[codigo] || {q:0, obs:""};
     if (acao === "add") it.q = p.minimo;
     else if (acao === "mais" && !it.q) it.q = p.minimo;
@@ -1675,7 +1702,9 @@
     var dpm = diasPermitidos();
     if (dpm && !dpm.length) h += '<p class="aviso" style="margin:0 0 12px;border-color:#B42318">Sua sacola tem itens de <strong>dias diferentes da semana</strong>. Faça um pedido para cada dia.</p>';
     else if (soHoje()) { d.data = isoMais(0); h += '<p class="aviso" style="margin:0 0 12px">Cardápio do dia: este pedido é para <strong>hoje</strong>.</p>'; }
-    var datas = Array.isArray(cfg.datas) ? cfg.datas.filter(function(x){ return x >= amanhaISO(); }) : [];
+    var kcar = campanhaDoCarrinho();
+    var datas = kcar && kcar.datas_retirada && kcar.datas_retirada.length ? kcar.datas_retirada.filter(function(x){ return x >= amanhaISO(); }) : (Array.isArray(cfg.datas) ? cfg.datas.filter(function(x){ return x >= amanhaISO(); }) : []);
+    if (kcar && kcar.datas_retirada && kcar.datas_retirada.length && datas.indexOf(d.data) < 0) d.data = "";
     if (datas.length) {
       h += botoesOpcao("data", datas.map(function(x){ var t = dataBR(x); return {valor:x, texto:t.charAt(0).toUpperCase()+t.slice(1)}; }), d.data, "Data");
     } else {

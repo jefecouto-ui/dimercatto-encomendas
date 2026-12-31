@@ -744,6 +744,15 @@
     .lista-prod .l-info .desc{grid-column:1;grid-row:2;margin-top:2px}
     .lista-prod .l-preco{grid-column:2;grid-row:1/span 2;text-align:right}
   }
+  .faixa-camp{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:4px 0 18px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#6B1424,#4A0D18);color:#fff;border:1px solid #E9D7A8}
+  .faixa-camp small{color:#E9D7A8;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+  .faixa-camp h2{margin:2px 0 4px;font-size:22px;color:#fff;line-height:1.2}
+  .faixa-camp p{margin:0;font-size:15px;opacity:.95}
+  .faixa-camp .fc-info{margin-top:6px;color:#F3D9A4;font-weight:700;font-size:14px}
+  .faixa-camp button{border:0;border-radius:12px;background:#E9C46A;color:#4A0D18;font-weight:800;font-size:16px;padding:12px 18px;cursor:pointer;min-height:48px}
+  .faixa-camp.fechada{background:#5b5157;border-color:#ccc}
+  .faixa-camp.fechada button{background:#fff;color:#333}
+  @media (max-width:600px){ .faixa-camp button{width:100%} }
 </style>
 </head>
 <body>
@@ -1299,6 +1308,14 @@
     h += '<div class="layout"><div class="col-produtos">';
     h += '<div class="busca busca-fixa"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fBusca" placeholder="' + (temaDia() ? 'Buscar produto' : 'Buscar produto (ex.: pernil)') + '" aria-label="Buscar produto" autocomplete="off"></div>';
     h += '<div id="resultadoBusca" hidden></div><div id="blocoInicio">';
+    // Campanhas na vitrine: faixa de destaque no topo (o dia a dia continua logo abaixo)
+    var campsHome = []; cats.forEach(function(c){ var k = c.campanha_id && estado.campanhas[c.campanha_id]; if (k && campsHome.indexOf(k) < 0) campsHome.push(k); });
+    campsHome.forEach(function(k){
+      var primeira = cats.filter(function(c){ return c.campanha_id === k.id; })[0], fechada = campFechada(k), info = [];
+      if (fechada) info.push("Pedidos encerrados em " + quandoBR(k.prazo_em));
+      else { if (k.prazo_em) info.push("Pedidos até " + quandoBR(k.prazo_em)); if (k.datas_retirada && k.datas_retirada.length) info.push("Retirada: " + k.datas_retirada.map(function(x){ return x.slice(8, 10) + "/" + x.slice(5, 7); }).join(", ")); }
+      h += '<section class="faixa-camp' + (fechada ? ' fechada' : '') + '"><div><small>' + esc(k.nome) + '</small><h2>' + esc(k.destaque_titulo || k.nome) + '</h2>' + (k.destaque_texto ? '<p>' + esc(k.destaque_texto) + '</p>' : '') + (info.length ? '<p class="fc-info">' + esc(info.join(" · ")) + '</p>' : '') + '</div>' + (primeira ? '<button type="button" data-abrircat="' + primeira.id + '">' + (fechada ? 'Ver produtos' : 'Fazer encomenda') + ' →</button>' : '') + '</section>';
+    });
     var kits = estado.produtos.filter(function(p){ return p.destaque && ehKit(p); });
     if (kits.length) {
       h += '<div class="tit-sec" id="kits"><h2>' + (temaDia() ? 'Kits prontos' : 'Kits de Ceia') + '</h2></div><p class="dica" style="margin:-4px 0 12px">Veja o que vem em cada kit e escolha o seu.</p><div class="grade-kits">';
@@ -1312,9 +1329,14 @@
       h += '</div>';
     }
     if (!estado.produtos.length) h += '<div class="vazio">O cardápio ainda está sendo preparado. Volte em breve!</div>';
-    h += '<div class="tit-sec" id="cardapio"><h2>Escolha por categoria</h2></div><div class="cat-tiles">';
-    cats.forEach(function(c){ var n = estado.produtos.filter(function(p){ return p.categoria_id === c.id; }).length; h += '<button type="button" class="cat-tile t' + corCat(c.id) + (c.foto_url ? ' com-capa' : '') + '" data-abrircat="' + c.id + '">' + (c.foto_url ? '<img class="capa" src="' + esc(c.foto_url) + '" alt="" loading="lazy">' : DM_svg(c.icone, 30)) + '<div><b>' + esc(c.nome) + '</b><br><span>' + n + (n === 1 ? ' opção' : ' opções') + ' →</span></div></button>'; });
-    h += '</div>';
+    var tile = function(c){ var n = estado.produtos.filter(function(p){ return p.categoria_id === c.id; }).length; return '<button type="button" class="cat-tile t' + corCat(c.id) + (c.foto_url ? ' com-capa' : '') + '" data-abrircat="' + c.id + '">' + (c.foto_url ? '<img class="capa" src="' + esc(c.foto_url) + '" alt="" loading="lazy">' : DM_svg(c.icone, 30)) + '<div><b>' + esc(c.nome) + '</b><br><span>' + n + (n === 1 ? ' opção' : ' opções') + ' →</span></div></button>'; };
+    var catsDia = cats.filter(function(c){ return !c.campanha_id; });
+    if (campsHome.length) {
+      campsHome.forEach(function(k){ h += '<div class="tit-sec" id="camp-' + k.id + '"><h2>' + esc(k.nome) + '</h2></div><div class="cat-tiles">' + cats.filter(function(c){ return c.campanha_id === k.id; }).map(tile).join("") + '</div>'; });
+      if (catsDia.length) h += '<div class="tit-sec" id="cardapio"><h2>Cardápio do dia a dia</h2></div><div class="cat-tiles">' + catsDia.map(tile).join("") + '</div>';
+    } else {
+      h += '<div class="tit-sec" id="cardapio"><h2>Escolha por categoria</h2></div><div class="cat-tiles">' + cats.map(tile).join("") + '</div>';
+    }
     if (false) h += '<div class="ceia-banner"><small>NÃO SABE POR ONDE COMEÇAR?</small><h3>Monte sua ceia em ' + cats.length + ' passos</h3><p>' + esc(cats.map(function(c){ return c.nome; }).join(", ")) + '.</p><button type="button" data-guia="0">Começar →</button></div>';
     if (semCat.length) { h += '<div class="tit-sec"><h2>Outros</h2></div><div class="grade-prod">'; semCat.forEach(function(p){ h += cartao(p); }); h += '</div>'; }
     h += '</div>';

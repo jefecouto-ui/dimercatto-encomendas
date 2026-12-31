@@ -158,3 +158,12 @@ module.exports['campanhas: prazo vencido mostra Encerrado'] = async ({ page, bas
   afirmar(await page.locator('.btn-esg:visible', { hasText: 'Encerrado' }).count() > 0, 'produto da campanha encerrada deveria mostrar Encerrado');
   afirmar(/encerrados/.test(await page.locator('.aviso-cat').first().innerText()), 'faltou o aviso de encerrada');
 };
+module.exports['campanhas: tela inicial com faixa da campanha e o dia a dia separado'] = async ({ page, base }) => {
+  await abrir(page, base, [['/campanhas', [campanha({ destaque_titulo: 'Encomendas de Páscoa', destaque_texto: 'Ovos e colombas da nossa cozinha.' })]], ['/categorias', catsCamp()]]);
+  const faixa = page.locator('.faixa-camp');
+  afirmar(await faixa.count() === 1 && /Encomendas de Páscoa/.test(await faixa.innerText()) && /Retirada: 28\/12, 29\/12/.test(await faixa.innerText()), 'faixa da campanha incompleta');
+  afirmar(await page.locator('.tit-sec h2', { hasText: 'Cardápio do dia a dia' }).count() === 1, 'faltou a seção do dia a dia');
+  if (process.env.FOTO) { await faixa.scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/inicio-' + page.viewportSize().width + '.png', fullPage: false }); }
+  await faixa.locator('button').click();
+  await page.waitForSelector('text=Kit Teste Ceia 6 pessoas', { timeout: 8000 });
+};

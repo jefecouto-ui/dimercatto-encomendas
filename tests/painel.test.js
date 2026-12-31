@@ -20,7 +20,8 @@ async function abrirPainel(page, base, papel, opts = {}) {
     ['/vendedores', VENDEDORES],
     ['/produtos_fornecedor', []],
     ['/produtos', LOJA.produtos],
-    ['/categorias', LOJA.categorias],
+    ['/categorias', (u, req) => { if (req.method() !== 'GET') { estado.escritas = (estado.escritas || []).concat({ t: 'categorias', u: decodeURIComponent(u), m: req.method(), corpo: req.postData() }); return { json: [{ id: 1 }] }; } return { json: LOJA.categorias }; }],
+    ['/configuracoes', (u, req) => { if (req.method() !== 'GET') { estado.escritas = (estado.escritas || []).concat({ t: 'configuracoes', m: req.method(), corpo: req.postData() }); return { json: [{ chave: 'ok' }] }; } return { json: opts.config || [] }; }],
     ['/pedidos', u => { estado.urls = (estado.urls || []).concat(u); if (estado.expirou && u.includes('id=gt')) return { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } }; const v = decodeURIComponent(u).match(/vendedor=(eq\.[a-z]+|is\.null)/); let ps = opts.pedidos || PEDIDOS; if (v) ps = ps.filter(p => v[1] === 'is.null' ? !p.vendedor : p.vendedor === v[1].slice(3)); return { json: ps }; }],
   ]);
   await page.goto(base + '/admin.html');
@@ -208,4 +209,26 @@ module.exports['lote: seleciona todos de qualquer situação'] = async ({ page, 
     const marcados = await page.locator('[data-selped]:checked').count();
     afirmar(marcados === esperado && marcados > 0, st + ': marcou ' + marcados + ', esperado ' + esperado);
   }
+};
+module.exports['campanhas: guardar e ativar a loja'] = async ({ page, base }) => {
+  const cats = LOJA.categorias;
+  const campanha = { id: 'cteste', nome: 'Dia a dia', salvo_em: '2026-12-30T12:00:00Z', config: { tema: 'dia_a_dia', prazo_hora: '' }, categorias_ativas: [cats[0].id] };
+  const est = await abrirPainel(page, base, 'admin', { config: [{ chave: 'tema', valor: 'natal_vinho' }, { chave: 'whatsapp', valor: '557100000000' }, { chave: 'campanhas', valor: [campanha] }] });
+  await page.locator('[data-aba="config"]').click();
+  await page.waitForSelector('[data-campativar="cteste"]', { timeout: 8000 });
+  if (process.env.FOTO) { await page.locator('#cardCamp').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/camp-' + page.viewportSize().width + '.png' }); }
+  page.on('dialog', d => d.type() === 'prompt' ? d.accept('Natal 2026') : d.accept());
+  await page.locator('#campGuardar').click();
+  await page.waitForFunction(() => /guardada/.test(document.getElementById('campMsg').textContent));
+  const g = (est.escritas || []).find(x => x.t === 'configuracoes' && /"chave":"campanhas"/.test(x.corpo));
+  afirmar(g && /Natal 2026/.test(g.corpo) && /"tema":"natal_vinho"/.test(g.corpo) && /Dia a dia/.test(g.corpo), 'não guardou a campanha com o retrato da loja');
+  afirmar(!/"whatsapp"/.test(g.corpo.replace(/"chave":"campanhas"/, '')), 'o WhatsApp não deveria entrar na campanha');
+  est.escritas = [];
+  await page.locator('[data-campativar="cteste"]').click();
+  await page.waitForFunction(() => /ativada/.test((document.getElementById('campMsg') || {}).textContent || ''), null, { timeout: 8000 });
+  const cfg = est.escritas.find(x => x.t === 'configuracoes');
+  afirmar(cfg && /"chave":"tema","valor":"dia_a_dia"/.test(cfg.corpo), 'não aplicou o tema da campanha: ' + (cfg && cfg.corpo));
+  const liga = est.escritas.find(x => x.t === 'categorias' && /"ativo":true/.test(x.corpo)), desl = est.escritas.find(x => x.t === 'categorias' && /"ativo":false/.test(x.corpo));
+  afirmar(liga && liga.u.includes('id=in.(' + cats[0].id + ')'), 'não colocou a categoria da campanha na loja');
+  afirmar(!cats.slice(1).length || (desl && !desl.u.includes('(' + cats[0].id + ',')), 'não tirou as outras categorias');
 };

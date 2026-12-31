@@ -290,6 +290,7 @@
   .tab-perm th{text-align:center}.tab-perm td:not(:first-child){text-align:center}
   .tab-perm td:first-child{white-space:normal}
   .tab-perm input{width:22px;height:22px}
+  @media (max-width:600px){ .tab-camp thead{display:none} .tab-camp tr{display:block;padding:10px 0;border-bottom:1px solid #eee} .tab-camp td{display:block;border:0!important;padding:2px 0!important;max-width:none!important} .tab-camp td.num{text-align:left;margin-top:8px} }
   .tab-perm .rc{display:none}
   @media (max-width:600px){ .tab-perm td,.tab-perm th{padding:8px 4px} .tab-perm .rl{display:none} .tab-perm .rc{display:inline} .tab-perm td:first-child{font-size:14px} }
   .tab-perm tr.grupo td{background:#f6efe8;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
@@ -2538,6 +2539,7 @@
     h += '<div><label for="cfgFrGratis">Frete grátis a partir de (R$) <span class="dica">vazio = nunca</span></label><input type="text" id="cfgFrGratis" inputmode="decimal" value="' + rs(fr.gratis_acima_centavos) + '"></div>';
     h += '<div><label for="cfgFrMin">Pedido mínimo para entrega (R$) <span class="dica">vazio = sem mínimo</span></label><input type="text" id="cfgFrMin" inputmode="decimal" value="' + rs(fr.minimo_entrega_centavos) + '"></div></div></div>';
     h += '<div id="cfgMsg"></div><button class="btn" type="submit">Salvar configurações</button></form>';
+    if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardCamp"><h2>Campanhas</h2><p class="dica" style="margin-top:0">Guarde a loja como está agora (tema, textos, prazos, horários e categorias) e volte a ela com um clique.</p><div id="campLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><button class="btn" type="button" id="campGuardar">💾 Guardar a loja atual como campanha</button></div><p class="dica" id="campMsg" style="margin:6px 0 0"></p></div>';
     if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardPerm"><h2>Permissões por perfil</h2><p class="dica" style="margin-top:0">Marque o que cada perfil pode acessar. O administrador sempre acessa tudo. O que for desmarcado some do painel e o sistema também recusa.</p><div id="permTabela"><p class="vazio">Carregando…</p></div></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Equipe com acesso ao painel</h2><div id="equipeLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><div class="cresce"><label for="eqEmail">E-mail</label><input type="email" id="eqEmail"></div><div class="cresce"><label for="eqNome">Nome</label><input type="text" id="eqNome"></div><div><label for="eqPapel">Acesso</label><select id="eqPapel"><option value="atendente">Atendente</option><option value="vendedor">Vendedor</option><option value="gerente">Gerente (autoriza, cancela e exclui pedidos)</option><option value="admin">Administrador</option></select></div><button class="btn sec" type="button" id="eqAdd">Adicionar</button></div><p class="dica">Só administradores incluem ou removem pessoas. Depois de incluída, a pessoa entra em "Primeiro acesso? Crie sua senha" com o mesmo e-mail. E-mails fora da equipe não conseguem criar senha.</p></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Vendedores</h2><p class="dica" style="margin-top:0">O link do vendedor é o da loja com <strong>?v=código</strong>. Só códigos cadastrados e ativos são gravados no pedido. O administrador pode trocar o código (muda o link e o QR; os pedidos acompanham). <strong>WhatsApp próprio</strong> (opcional): os pedidos e a Ajuda pelo link da vendedora vão para o celular dela; o pedido continua caindo no painel. Em branco, usa o WhatsApp da loja.</p><div id="vendLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" id="vendForm" style="margin-top:10px"><div class="cresce"><label for="vdCod">Código (opcional, ex.: ana)</label><input type="text" id="vdCod" maxlength="30" autocapitalize="off" placeholder="Gerado pelo nome"></div><div class="cresce"><label for="vdNome">Nome</label><input type="text" id="vdNome" maxlength="80"></div><div class="cresce"><label for="vdGrupo">Grupo</label><input type="text" id="vdGrupo" maxlength="60" list="vGrupos" placeholder="Escolha ou digite"></div><button class="btn sec" type="button" id="vdAdd">Adicionar</button></div></div>';
@@ -2566,7 +2568,7 @@
     document.getElementById("btnBackup").onclick = baixarBackup;
     mostrarUltimoBackup();
     if (S.papel !== "admin") { ["eqAdd","vdAdd"].forEach(function(id){ var b = document.getElementById(id); b.disabled = true; b.title = "Somente administradores"; }); }
-    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); }
+    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); carregarCampanhas(); }
   }
   function ddmmParaISO(t){
     var m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null;
@@ -2665,6 +2667,57 @@
       listasCfg.frete = JSON.parse(JSON.stringify(S.config.frete || {ativo:false, faixas:[]})); desenharFrFaixas();
       msg.innerHTML = '<div class="msg ok">Configurações salvas. A loja já está usando os novos dados.</div>';
     });
+  }
+  // ===== Campanhas: retrato da configuração + categorias na loja, guardado em configuracoes.campanhas =====
+  var CAMP_FORA = { campanhas: 1, whatsapp: 1 };
+  function listaCampanhas(){ var c = (S.config || {}).campanhas; return Array.isArray(c) ? c : []; }
+  function gravarCampanhas(lista){ return sb.from("configuracoes").upsert({ chave: "campanhas", valor: lista }).select("chave").then(function(x){ if (x.error || !x.data || !x.data.length) throw new Error(x.error ? erroTxt(x.error) : "sem permissão"); S.config.campanhas = lista; }); }
+  function carregarCampanhas(){
+    var box = document.getElementById("campLista"), msg = document.getElementById("campMsg"); if (!box) return;
+    var lista = listaCampanhas();
+    box.innerHTML = lista.length ? '<div class="tabela"><table class="tab-camp"><thead><tr><th style="text-align:left">Campanha</th><th>Guardada em</th><th>Categorias na loja</th><th></th></tr></thead><tbody>' + lista.map(function(c){
+      var nomes = (c.categorias_ativas || []).map(function(id){ var k = S.categorias.filter(function(x){ return x.id === id; })[0]; return k ? k.nome : null; }).filter(Boolean);
+      return '<tr><td><strong>' + esc(c.nome) + '</strong></td><td>' + esc(new Date(c.salvo_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })) + '</td><td style="white-space:normal;max-width:360px">' + esc(nomes.join(", ") || "nenhuma") + '</td><td class="num" style="white-space:nowrap"><button class="btn peq" type="button" data-campativar="' + esc(c.id) + '">Ativar</button> <button class="btn sec peq" type="button" data-campatualizar="' + esc(c.id) + '" title="Substituir pelo que está na loja agora">Atualizar</button> <button class="btn perigo peq" type="button" data-campexcluir="' + esc(c.id) + '">Excluir</button></td></tr>';
+    }).join("") + '</tbody></table></div>' : '<p class="vazio">Nenhuma campanha guardada ainda.</p>';
+    var falhou = function(e){ msg.textContent = "⚠ Não foi possível: " + (e && e.message ? e.message : e); };
+    document.getElementById("campGuardar").onclick = function(){
+      var nome = (prompt("Nome da campanha (ex.: Natal 2026, Dia a dia):") || "").trim().slice(0, 60); if (!nome) return;
+      if (listaCampanhas().some(function(c){ return c.nome.toLowerCase() === nome.toLowerCase(); })) { alert("Já existe uma campanha com esse nome. Use \"Atualizar\" nela."); return; }
+      gravarCampanhas(listaCampanhas().concat(retratoLoja(nome))).then(function(){ msg.textContent = "✓ \"" + nome + "\" guardada."; carregarCampanhas(); }, falhou);
+    };
+    box.querySelectorAll("[data-campatualizar]").forEach(function(b){ b.onclick = function(){
+      var c = listaCampanhas().filter(function(x){ return x.id === b.dataset.campatualizar; })[0]; if (!c) return;
+      if (!confirm("Substituir \"" + c.nome + "\" pelo que está na loja agora?")) return;
+      var novo = retratoLoja(c.nome); novo.id = c.id;
+      gravarCampanhas(listaCampanhas().map(function(x){ return x.id === c.id ? novo : x; })).then(function(){ msg.textContent = "✓ \"" + c.nome + "\" atualizada."; carregarCampanhas(); }, falhou);
+    }; });
+    box.querySelectorAll("[data-campexcluir]").forEach(function(b){ b.onclick = function(){
+      var c = listaCampanhas().filter(function(x){ return x.id === b.dataset.campexcluir; })[0]; if (!c || !confirm("Excluir a campanha guardada \"" + c.nome + "\"? (A loja não muda.)")) return;
+      gravarCampanhas(listaCampanhas().filter(function(x){ return x.id !== c.id; })).then(function(){ msg.textContent = "✓ Excluída."; carregarCampanhas(); }, falhou);
+    }; });
+    box.querySelectorAll("[data-campativar]").forEach(function(b){ b.onclick = function(){
+      var c = listaCampanhas().filter(function(x){ return x.id === b.dataset.campativar; })[0]; if (!c) return;
+      var on = c.categorias_ativas || [], liga = S.categorias.filter(function(k){ return on.indexOf(k.id) >= 0 && !k.ativo; }), desliga = S.categorias.filter(function(k){ return on.indexOf(k.id) < 0 && k.ativo; });
+      if (!confirm("Ativar \"" + c.nome + "\"?\n\nA loja volta ao tema, textos, prazos e horários guardados." + (liga.length ? "\nEntram na loja: " + liga.map(function(k){ return k.nome; }).join(", ") : "") + (desliga.length ? "\nSaem da loja: " + desliga.map(function(k){ return k.nome; }).join(", ") : "") + "\n\nNenhum produto ou pedido é apagado.")) return;
+      b.disabled = true; msg.textContent = "Ativando…";
+      var linhas = Object.keys(c.config || {}).map(function(k){ return { chave: k, valor: c.config[k] }; });
+      var ids = S.categorias.map(function(k){ return k.id; });
+      (linhas.length ? sb.from("configuracoes").upsert(linhas).select("chave") : Promise.resolve({ data: [1] })).then(function(x){
+        if (x.error || !x.data || !x.data.length) throw new Error(x.error ? erroTxt(x.error) : "sem permissão para alterar configurações");
+        var ps = [];
+        if (on.length) ps.push(sb.from("categorias").update({ ativo: true }).in("id", on).select("id"));
+        var off = ids.filter(function(id){ return on.indexOf(id) < 0; });
+        if (off.length) ps.push(sb.from("categorias").update({ ativo: false }).in("id", off).select("id"));
+        return Promise.all(ps);
+      }).then(function(rs){
+        (rs || []).forEach(function(x){ if (x && x.error) throw new Error(erroTxt(x.error)); });
+        return carregarBase();
+      }).then(function(){ abrirAba("config"); setTimeout(function(){ var m = document.getElementById("campMsg"); if (m) m.textContent = "✓ \"" + c.nome + "\" ativada. Confira a loja."; }, 50); }, function(e){ b.disabled = false; falhou(e); });
+    }; });
+  }
+  function retratoLoja(nome){
+    var cfg = {}; Object.keys(S.config || {}).forEach(function(k){ if (!CAMP_FORA[k]) cfg[k] = S.config[k]; });
+    return { id: "c" + Date.now().toString(36), nome: nome, salvo_em: new Date().toISOString(), salvo_por: S.usuario.email, config: cfg, categorias_ativas: S.categorias.filter(function(k){ return k.ativo; }).map(function(k){ return k.id; }) };
   }
   function carregarPermissoes(){
     var box = document.getElementById("permTabela"); if (!box) return;

@@ -167,3 +167,20 @@ module.exports['campanhas: tela inicial com faixa da campanha e o dia a dia sepa
   await faixa.locator('button').click();
   await page.waitForSelector('text=Kit Teste Ceia 6 pessoas', { timeout: 8000 });
 };
+
+module.exports['sabores: sabor esgotado não pode ser escolhido'] = async ({ page, base }) => {
+  const sopa = Object.assign({}, F.produtos[1], { codigo: '900077', nome: 'Sopa Teste', opcoes: { titulo: 'Escolha o sabor', itens: ['Legumes', 'Caldo verde'], esgotados: ['Caldo verde'] } });
+  const todo = Object.assign({}, F.produtos[2], { codigo: '900078', nome: 'Mingau Teste', opcoes: { titulo: 'Escolha o sabor', itens: ['Tapioca'], esgotados: ['Tapioca'] } });
+  await abrir(page, base, [['/produtos', F.produtos.concat([sopa, todo])]]);
+  await abrirCategoria(page, 'Salgados');
+  afirmar(await page.locator('#p-900078.esgotado').count() === 1, 'produto com todos os sabores esgotados deveria aparecer esgotado');
+  await page.locator('[data-escolher="900077"]').first().click();
+  await page.waitForSelector('#opcFolha:not([hidden])');
+  const linhas = page.locator('#opcCorpo .opc-linha');
+  afirmar(await linhas.count() === 2, 'deveria listar 2 sabores');
+  afirmar(await page.locator('#opcCorpo .opc-linha.esgotada', { hasText: 'Caldo verde' }).count() === 1, 'Caldo verde deveria aparecer esgotado');
+  afirmar(await page.locator('#opcCorpo .opc-linha.esgotada [data-acao]').count() === 0, 'sabor esgotado não pode ter botão de quantidade');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/sabor-loja-' + page.viewportSize().width + '.png' });
+  await page.locator('#opcCorpo .opc-linha:not(.esgotada) [data-acao="mais"], #opcCorpo .opc-linha:not(.esgotada) .btn-add').first().click();
+  afirmar(await page.locator('#opcCorpo .opc-linha.marcada', { hasText: 'Legumes' }).count() === 1, 'Legumes deveria entrar no pedido');
+};

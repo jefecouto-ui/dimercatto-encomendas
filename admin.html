@@ -96,6 +96,10 @@
   .barra-acoes .cresce{flex:1;min-width:180px}
   label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
   .dica{font-weight:500;color:var(--suave);font-size:13px}
+  .sabores{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-width:340px}
+  .sabores .dica{width:100%;font-size:12px}
+  .chip-sabor{border:1px solid var(--borda,#ddd);background:#fff;border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer;font-family:inherit;color:inherit}
+  .chip-sabor.esg{background:#2E211B;color:#fff;border-color:#2E211B}
   input[type=search],input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=tel],select,textarea{width:100%;min-height:44px;border:1.5px solid var(--borda);border-radius:10px;padding:8px 10px;background:#fff}
   textarea{min-height:70px;resize:vertical}
   input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vinho);box-shadow:0 0 0 3px rgba(148,57,45,.15)}
@@ -2269,7 +2273,7 @@
       g.itens.forEach(function(p, idx){
         h += '<tr>' + (b ? '' : '<td class="ordem-btns" style="white-space:nowrap"><button type="button" class="btn sec peq" data-mover="topo" data-pid="' + p.id + '" title="Mover para o topo"' + (idx ? '' : ' disabled') + '>⤒</button><button type="button" class="btn sec peq" data-mover="sobe" data-pid="' + p.id + '" title="Subir"' + (idx ? '' : ' disabled') + '>↑</button><button type="button" class="btn sec peq" data-mover="desce" data-pid="' + p.id + '" title="Descer"' + (idx < g.itens.length - 1 ? '' : ' disabled') + '>↓</button><button type="button" class="btn sec peq" data-mover="fim" data-pid="' + p.id + '" title="Mover para o fim"' + (idx < g.itens.length - 1 ? '' : ' disabled') + '>⤓</button></td>') + '<td>' + esc(p.codigo) + (p.ean ? '<div class="dica" title="Código de barras">▮▯ ' + esc(p.ean) + '</div>' : '') + '</td><td><div style="display:flex;gap:8px;align-items:center">' + (p.foto_url ? '<img src="' + esc(p.foto_url) + '" alt="" width="40" height="40" style="object-fit:cover;border-radius:8px;flex:none" loading="lazy">' : '') + '<div><strong>' + esc(p.nome) + '</strong>' + (p.descricao_caixa ? '<div class="dica">' + esc(p.descricao_caixa) + '</div>' : '') + '</div></div></td>';
         h += '<td class="num">' + reais(p.preco_centavos) + '</td><td>' + unid(p.unidade) + (p.peso_unidade_g ? ' · <b>pedido por unidade (' + numBR(p.peso_unidade_g) + ' g)</b>' : '') + ' · mín. ' + numBR(p.minimo) + ' · +' + numBR(p.incremento) + (p.valor_estimado ? '<div class="dica">valor estimado</div>' : '') + '</td>';
-        h += '<td><button type="button" class="btn sec peq" data-toggle="' + p.id + '" title="Mudar disponibilidade">' + (p.ativo ? '✓ Na loja' : 'Fora da loja') + '</button> <button type="button" class="btn sec peq" data-esg="' + p.id + '" title="Marcar/desmarcar esgotado"' + (p.esgotado ? ' style="background:#2E211B;color:#fff"' : '') + '>' + (p.esgotado ? 'Esgotado' : 'Tem estoque') + '</button>' + (p.antecedencia_dias != null ? '<div class="dica">antecedência: ' + p.antecedencia_dias + ' dia(s)</div>' : '') + (p.dias_semana ? '<div class="dica">dias: ' + p.dias_semana.map(function(d){ return ["dom","seg","ter","qua","qui","sex","sáb"][d]; }).join(", ") + '</div>' : '') + (p.opcoes && p.opcoes.itens ? '<div class="dica">' + p.opcoes.itens.length + ' opções de escolha</div>' : '') + '</td>';
+        h += '<td><button type="button" class="btn sec peq" data-toggle="' + p.id + '" title="Mudar disponibilidade">' + (p.ativo ? '✓ Na loja' : 'Fora da loja') + '</button> <button type="button" class="btn sec peq" data-esg="' + p.id + '" title="Marcar/desmarcar esgotado"' + (p.esgotado ? ' style="background:#2E211B;color:#fff"' : '') + '>' + (p.esgotado ? 'Esgotado' : 'Tem estoque') + '</button>' + (p.antecedencia_dias != null ? '<div class="dica">antecedência: ' + p.antecedencia_dias + ' dia(s)</div>' : '') + (p.dias_semana ? '<div class="dica">dias: ' + p.dias_semana.map(function(d){ return ["dom","seg","ter","qua","qui","sex","sáb"][d]; }).join(", ") + '</div>' : '') + (p.opcoes && p.opcoes.itens ? chipsSabores(p) : '') + '</td>';
         h += '<td><button type="button" class="btn peq" data-edit="' + p.id + '">Editar</button></td></tr>';
       });
       h += '</tbody></table></div>';
@@ -2298,6 +2302,14 @@
         S.categorias[S.categorias.indexOf(c)] = r.data[0]; desenharProdutos();
       });
     }; });
+    box.querySelectorAll("[data-opcesg]").forEach(function(x){ x.onclick = function(){
+      var pt = x.dataset.opcesg.split("|"), p = S.produtos.filter(function(q){ return q.id === +pt[0]; })[0]; if (!p || !p.opcoes) return;
+      var sab = p.opcoes.itens[+pt[1]], esg = (p.opcoes.esgotados || []).filter(function(e){ return p.opcoes.itens.indexOf(e) >= 0; });
+      esg = esg.indexOf(sab) >= 0 ? esg.filter(function(e){ return e !== sab; }) : esg.concat([sab]);
+      var op = Object.assign({}, p.opcoes); if (esg.length) op.esgotados = esg; else delete op.esgotados;
+      var irmaos = box.querySelectorAll('[data-opcesg^="' + p.id + '|"]'); irmaos.forEach(function(b){ b.disabled = true; });
+      sb.from("produtos").update({opcoes: op}).eq("id", p.id).select().then(function(r){ if (r.error || !r.data.length) { alert(erroTxt(r.error || "Sem permissão.")); irmaos.forEach(function(b){ b.disabled = false; }); return; } p.opcoes = r.data[0].opcoes; desenharProdutos(); });
+    }; });
     box.querySelectorAll("[data-esg]").forEach(function(x){ x.onclick = function(){
       var p = S.produtos.filter(function(q){ return q.id === +x.dataset.esg; })[0]; x.disabled = true;
       sb.from("produtos").update({esgotado: !p.esgotado}).eq("id", p.id).select().then(function(r){ if (r.error) { alert(erroTxt(r.error)); x.disabled = false; return; } p.esgotado = r.data[0].esgotado; desenharProdutos(); });
@@ -2308,6 +2320,13 @@
     }; });
   }
 
+  function chipsSabores(p){
+    var esg = p.opcoes.esgotados || [];
+    return '<div class="sabores"><span class="dica">Sabores (toque para esgotar):</span>' + p.opcoes.itens.map(function(o, i){
+      var e = esg.indexOf(o) >= 0;
+      return '<button type="button" class="chip-sabor' + (e ? ' esg' : '') + '" data-opcesg="' + p.id + '|' + i + '" aria-pressed="' + e + '" title="' + (e ? 'Esgotado — toque para voltar a vender' : 'Toque para marcar como esgotado') + '">' + esc(o) + (e ? ' · esgotado' : '') + '</button>';
+    }).join("") + '</div>';
+  }
   var dlgP = document.getElementById("dlgProduto"), editando = null;
   function preencherCategorias(sel, atual){
     sel.innerHTML = '<option value="">— Sem categoria —</option>' + S.categorias.map(function(c){ return '<option value="' + c.id + '"' + (c.id === atual ? " selected" : "") + '>' + esc(c.nome) + '</option>'; }).join("");
@@ -2445,7 +2464,7 @@
       destaque: document.getElementById("pDestaque").checked, subcategoria: (document.getElementById("pSub").value.trim() || null), selo: (document.getElementById("pSelo").value.trim().toUpperCase() || null),
       esgotado: document.getElementById("pEsgotado").checked, antecedencia_dias: ant, ean: ean || null,
       dias_semana: dias.length && dias.length < 7 ? dias.sort() : null, pedido_ate: g("pAte") || null, pedido_de: g("pDe") || null,
-      opcoes: opItens.length ? { titulo: g("pOpcTit") || "Escolha uma opção", itens: opItens, codigos: opCod } : null,
+      opcoes: opItens.length ? (function(){ var o = { titulo: g("pOpcTit") || "Escolha uma opção", itens: opItens, codigos: opCod }, ant = editando && editando.opcoes && editando.opcoes.esgotados; if (ant) { ant = ant.filter(function(e){ return opItens.indexOf(e) >= 0; }); if (ant.length) o.esgotados = ant; } return o; })() : null,
       composicao: comp.length ? comp : null
     };
     var btn = document.getElementById("pSalvar"); btn.disabled = true;

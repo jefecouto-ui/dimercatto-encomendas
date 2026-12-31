@@ -20,7 +20,7 @@ async function abrirPainel(page, base, papel, opts = {}) {
     ['/equipe', [{ email: user.email, nome: 'Pessoa Teste', papel }]],
     ['/vendedores', VENDEDORES],
     ['/produtos_fornecedor', []],
-    ['/produtos', LOJA.produtos],
+    ['/produtos', (u, req) => { if (req.method() === 'PATCH') { const c = JSON.parse(req.postData() || '{}'); estado.prodPatch = (estado.prodPatch || []).concat(c); const base0 = (opts.produtos || LOJA.produtos).find(p => decodeURIComponent(u).includes('id=eq.' + p.id)) || {}; return { json: [Object.assign({}, base0, c)] }; } return { json: opts.produtos || LOJA.produtos }; }],
     ['/categorias', LOJA.categorias],
     ['/pedidos', u => { estado.urls = (estado.urls || []).concat(u); if (estado.expirou && u.includes('id=gt')) return { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } }; const v = decodeURIComponent(u).match(/vendedor=(eq\.[a-z]+|is\.null)/); let ps = opts.pedidos || PEDIDOS; if (v) ps = ps.filter(p => v[1] === 'is.null' ? !p.vendedor : p.vendedor === v[1].slice(3)); return { json: ps }; }],
   ]);
@@ -244,4 +244,20 @@ module.exports['campanhas: filtro por campanha em Pedidos, Produção e Financei
   await page.locator('[data-aba="financeiro"]').click();
   await page.waitForSelector('#finCamp'); await page.waitForTimeout(400);
   afirmar(/campanha_id=eq\.3/.test(ultima()), 'Financeiro não filtrou');
+};
+
+module.exports['sabores: esgotar um sabor no painel'] = async ({ page, base }) => {
+  const sopa = Object.assign({}, LOJA.produtos[1], { id: 77, codigo: 'SOPA-T', nome: 'Sopa Teste', ativo: true, opcoes: { titulo: 'Escolha o sabor', itens: ['Legumes', 'Caldo verde'] } });
+  const est = await abrirPainel(page, base, 'admin', { produtos: [sopa] });
+  await page.locator('[data-aba="produtos"]').click();
+  const chip = page.locator('[data-opcesg="77|1"]');
+  await chip.waitFor({ timeout: 8000 });
+  if (process.env.FOTO) { await chip.scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/sabores-' + page.viewportSize().width + '.png' }); }
+  await chip.click();
+  await page.waitForFunction(() => { const b = document.querySelector('[data-opcesg="77|1"]'); return b && b.classList.contains('esg'); });
+  const p = (est.prodPatch || [])[0];
+  afirmar(p && p.opcoes && JSON.stringify(p.opcoes.esgotados) === '["Caldo verde"]' && p.opcoes.itens.length === 2, 'não gravou o sabor esgotado: ' + JSON.stringify(p));
+  await page.locator('[data-opcesg="77|1"]').click();
+  await page.waitForFunction(() => { const b = document.querySelector('[data-opcesg="77|1"]'); return b && !b.classList.contains('esg'); });
+  afirmar(!('esgotados' in est.prodPatch[1].opcoes), 'não voltou o sabor: ' + JSON.stringify(est.prodPatch[1]));
 };

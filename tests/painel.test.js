@@ -280,7 +280,7 @@ module.exports['térmica: botão Cupom imprime o pedido completo em 80 mm'] = as
   await page.locator('[data-cupom]').first().click();
   await page.waitForFunction(() => window.__cupons.length > 0, null, { timeout: 5000 });
   const t = await page.evaluate(() => window.__cupons[0]);
-  afirmar(/DI MERCATTO/.test(t) && /DM-0901/.test(t) && /ENTREGA/.test(t) && /Picanha su/.test(t) && /254866/.test(t) && /Frete/.test(t) && /R\$\s*77,30/.test(t) && /COZINHA: Sem cebola/.test(t) && /CLIENTE NOVO — CADASTRAR/.test(t) && /31\/01\/1950/.test(t) && /CLIENTE CONCORDOU/.test(t), 'cupom incompleto: ' + t.slice(0, 400));
+  afirmar(/DI MERCATTO/.test(t) && /DM-0901/.test(t) && /ENTREGA/.test(t) && /Picanha su/.test(t) && /254866/.test(t) && /Frete/.test(t) && /R\$\s*77,30/.test(t) && /COZINHA: Sem cebola/.test(t) && /CLIENTE NOVO — CADASTRAR/.test(t) && !/CPF|000\.000|31\/01\/1950|Nasc/.test(t) && /CLIENTE CONCORDOU/.test(t), 'cupom incompleto: ' + t.slice(0, 400));
   if (process.env.FOTO && page.viewportSize().width > 500) {
     const html = await page.evaluate(() => { const fr = document.querySelector('iframe[title=cupom]'); return fr ? fr.contentDocument.documentElement.outerHTML : ''; });
     if (html) { const pg = await page.context().newPage(); await pg.setViewportSize({ width: 302, height: 900 }); await pg.setContent(html); await pg.screenshot({ path: '/tmp/cupom-80mm.png', fullPage: true }); await pg.close(); }

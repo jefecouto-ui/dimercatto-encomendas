@@ -273,13 +273,14 @@ async function vigiarCupons(page, termica) {
 }
 module.exports['térmica: botão Cupom imprime o pedido completo em 80 mm'] = async ({ page, base }) => {
   await vigiarCupons(page);
-  const p = Object.assign({}, PEDIDOS[0], { numero: 'DM-0901', modalidade: 'entrega', horario: '12h às 13h', pagamento: 'Pix', endereco: 'Rua Exemplo, 10', bairro: 'Graça', frete_status: 'calculado', frete_centavos: 950, distancia_km: 0.8, total_centavos: 7730, obs_cozinha: 'Sem cebola',
+  const p = Object.assign({}, PEDIDOS[0], { numero: 'DM-0901', modalidade: 'entrega', horario: '12h às 13h', pagamento: 'Pix', endereco: 'Rua Exemplo, 10', bairro: 'Graça', frete_status: 'calculado', frete_centavos: 950, distancia_km: 0.8, total_centavos: 7730, obs_cozinha: 'Sem cebola', cliente_novo: true, versao: 2, cliente_ok_versao: 2, alterado_em: new Date().toISOString(),
+    cadastros_novos: [{ cpf: '00000000000', nascimento: '1950-01-31', rua: 'Rua Exemplo', numero: '10', bairro: 'Graça', cidade: 'Salvador', cep: '40000000', cadastrado_em: null }],
     pedido_itens: [{ codigo: 'MARM-QUI', nome: 'Marmita Di Mercatto Quinta', opcao: 'Picanha suína, Feijão tropeiro', opcao_codigo: '254866', quantidade: 1, unidade: 'un', subtotal_centavos: 3890 }, { codigo: 'SOPA-QUI', nome: 'Sopa Di Mercatto Quinta', opcao: 'Legumes', quantidade: 1, unidade: 'un', subtotal_centavos: 2490, observacao: 'bem quente' }] });
   await abrirPainel(page, base, 'admin', { pedidos: [p] });
   await page.locator('[data-cupom]').first().click();
   await page.waitForFunction(() => window.__cupons.length > 0, null, { timeout: 5000 });
   const t = await page.evaluate(() => window.__cupons[0]);
-  afirmar(/DI MERCATTO/.test(t) && /DM-0901/.test(t) && /ENTREGA/.test(t) && /Picanha su/.test(t) && /254866/.test(t) && /Frete/.test(t) && /R\$\s*77,30/.test(t) && /COZINHA: Sem cebola/.test(t), 'cupom incompleto: ' + t.slice(0, 400));
+  afirmar(/DI MERCATTO/.test(t) && /DM-0901/.test(t) && /ENTREGA/.test(t) && /Picanha su/.test(t) && /254866/.test(t) && /Frete/.test(t) && /R\$\s*77,30/.test(t) && /COZINHA: Sem cebola/.test(t) && /CLIENTE NOVO — CADASTRAR/.test(t) && /31\/01\/1950/.test(t) && /CLIENTE CONCORDOU/.test(t), 'cupom incompleto: ' + t.slice(0, 400));
   if (process.env.FOTO && page.viewportSize().width > 500) {
     const html = await page.evaluate(() => { const fr = document.querySelector('iframe[title=cupom]'); return fr ? fr.contentDocument.documentElement.outerHTML : ''; });
     if (html) { const pg = await page.context().newPage(); await pg.setViewportSize({ width: 302, height: 900 }); await pg.setContent(html); await pg.screenshot({ path: '/tmp/cupom-80mm.png', fullPage: true }); await pg.close(); }

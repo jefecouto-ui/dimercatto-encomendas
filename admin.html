@@ -1554,6 +1554,14 @@
     if (p.referencia) h += '<div><b>Referência:</b> ' + e(p.referencia) + '</div>';
     h += '<div><b>Pagamento:</b> ' + e(p.pagamento || "A combinar") + '</div>';
     if (p.vendedor) h += '<div><b>Vendedor:</b> ' + e(nomeVend(p.vendedor)) + '</div>';
+    if (p.atendente_nome) h += '<div><b>Atendente:</b> ' + e(p.atendente_nome) + '</div>';
+    if (p.cliente_novo && cadP) {
+      var cpf = String(cadP.cpf || "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"), nasc = cadP.nascimento ? String(cadP.nascimento).split("-").reverse().join("/") : "";
+      h += '<div class="sep"></div><div class="' + (cadP.cadastrado_em ? 'alt' : 'inv') + '">CLIENTE NOVO — ' + (cadP.cadastrado_em ? 'JÁ CADASTRADO' : 'CADASTRAR NO SISTEMA') + '</div>';
+      h += '<div><b>CPF:</b> ' + e(cpf) + ' · <b>Nasc.:</b> ' + e(nasc) + '</div>';
+      if (cadP.rua) h += '<div><b>End. cadastro:</b> ' + e(cadP.rua) + (cadP.numero ? ', ' + e(cadP.numero) : '') + (cadP.complemento ? ' — ' + e(cadP.complemento) : '') + (cadP.bairro ? ' — ' + e(cadP.bairro) : '') + (cadP.cidade ? ' — ' + e(cadP.cidade) : '') + (cadP.cep ? ' — CEP ' + e(String(cadP.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")) : '') + '</div>';
+    }
+    if (p.versao > 1) h += '<div class="sep"></div><div class="' + (p.cliente_ok_versao === p.versao ? 'alt' : 'inv') + '">' + (p.cliente_ok_versao === p.versao ? '✓ CLIENTE CONCORDOU COM A ALTERAÇÃO' : 'AGUARDANDO OK DO CLIENTE NA ALTERAÇÃO') + '</div>';
     h += '<div class="sep"></div>';
     (p.pedido_itens || []).forEach(function(i){
       var d = (p.cupom && (S.config || {}).desconto_rateado !== false) ? (i.desconto_centavos || 0) : 0;

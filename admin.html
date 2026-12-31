@@ -288,7 +288,7 @@
   body.sem-pedido_editar [data-editped], body.sem-pedido_editar [data-pesar]{display:none!important}
   body.sem-pedido_status .lote, body.sem-pedido_status .sel-ped, body.sem-pedido_status .campo-status{display:none!important}
   body.sem-pedido_inserir #fInserir{display:none!important}
-  body.sem-pedido_imprimir [data-imprimir], body.sem-pedido_imprimir [data-pdf], body.sem-pedido_imprimir #imprimirTodos, body.sem-pedido_imprimir #pdfTodos, body.sem-pedido_imprimir #pdfSeparados{display:none!important}
+  body.sem-pedido_imprimir [data-imprimir], body.sem-pedido_imprimir [data-cupom], body.sem-pedido_imprimir [data-pdf], body.sem-pedido_imprimir #imprimirTodos, body.sem-pedido_imprimir #pdfTodos, body.sem-pedido_imprimir #pdfSeparados{display:none!important}
   body.sem-pedido_exportar [data-exportar]{display:none!important}
   .tab-perm td,.tab-perm th{padding:8px 10px;border-bottom:1px solid #eee;white-space:nowrap}
   .tab-perm th{text-align:center}.tab-perm td:not(:first-child){text-align:center}
@@ -1093,6 +1093,7 @@
       }; });
       box.querySelectorAll("[data-exportar]").forEach(function(b){ b.onclick = function(){ exportarPedido(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.exportar; })[0]); }; });
       box.querySelectorAll("[data-imprimir]").forEach(function(b){ b.onclick = function(){ imprimirPedidos(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.imprimir; })); }; });
+      box.querySelectorAll("[data-cupom]").forEach(function(b){ b.onclick = function(){ imprimirCupons(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.cupom; }), "botao"); }; });
       box.querySelectorAll("[data-pdf]").forEach(function(b){ b.onclick = function(){ exportarFichasPdf(ultimosPedidos.filter(function(p){ return p.id === +b.dataset.pdf; }), false, b); }; });
     });
   }
@@ -1104,7 +1105,7 @@
     h += '<div style="margin-top:6px"><strong>' + esc(p.cliente_nome) + '</strong> · <a href="https://wa.me/' + (soDig(p.cliente_whatsapp).length <= 11 ? "55" : "") + soDig(p.cliente_whatsapp) + '" target="_blank" rel="noopener">' + esc(p.cliente_whatsapp) + '</a>' + ' · ' + blocoVendPed(p) + '</div>';
     h += blocoCadastro(p);
     if (p.endereco) h += '<div class="meta">' + (p.modalidade === "entrega" ? '' : '🏠 ') + esc(p.endereco || "") + ' — ' + esc(p.bairro || "") + (p.cep ? ' — CEP ' + esc(p.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")) : '') + (p.frete_status === "a_confirmar" ? ' · <b style="color:var(--erro)">frete a confirmar</b>' : '') + (p.referencia ? " (Ref.: " + esc(p.referencia) + ")" : "") + '</div>';
-    h += '<div class="barra-acoes" style="margin:10px 0 0"><div class="cresce campo-status" style="max-width:280px"><label>Mudar situação</label><select data-status="' + p.id + '">' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === p.status ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div><button class="btn" type="button" data-editped="' + p.id + '">✎ Editar pedido</button>' + ((p.pedido_itens || []).some(function(i){ return i.unidade === "kg"; }) ? '<button class="btn sec" type="button" data-pesar="' + p.id + '" title="Digitar o peso real de cada item (ex.: 1,250 kg)">⚖ Informar peso</button>' : '') + '<button class="btn sec" type="button" data-imprimir="' + p.id + '">🖨 Imprimir formulário</button> <button class="btn sec" type="button" data-pdf="' + p.id + '" title="Baixar o formulário em PDF">⬇ PDF</button> <button class="btn sec" type="button" data-exportar="' + p.id + '" title="Arquivo para importar no sistema (código;quantidade)">⬇ Exportar</button> <button class="btn perigo" type="button" data-excluir="' + p.id + '">🗑 Mover para a lixeira</button><button class="btn sec" type="button" data-avisar="' + p.id + '">📲 Avisar cliente</button>' + (p.token ? '<a class="btn sec" href="' + esc(linkAcompanhar(p.token)) + '" target="_blank" rel="noopener">🔗 Ver como o cliente</a>' : '') + '</div>';
+    h += '<div class="barra-acoes" style="margin:10px 0 0"><div class="cresce campo-status" style="max-width:280px"><label>Mudar situação</label><select data-status="' + p.id + '">' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (s[0] === p.status ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div><button class="btn" type="button" data-editped="' + p.id + '">✎ Editar pedido</button>' + ((p.pedido_itens || []).some(function(i){ return i.unidade === "kg"; }) ? '<button class="btn sec" type="button" data-pesar="' + p.id + '" title="Digitar o peso real de cada item (ex.: 1,250 kg)">⚖ Informar peso</button>' : '') + '<button class="btn sec" type="button" data-imprimir="' + p.id + '">🖨 Imprimir formulário</button> <button class="btn sec" type="button" data-cupom="' + p.id + '" title="Imprimir na impressora térmica (80 mm)">🧾 Cupom</button> <button class="btn sec" type="button" data-pdf="' + p.id + '" title="Baixar o formulário em PDF">⬇ PDF</button> <button class="btn sec" type="button" data-exportar="' + p.id + '" title="Arquivo para importar no sistema (código;quantidade)">⬇ Exportar</button> <button class="btn perigo" type="button" data-excluir="' + p.id + '">🗑 Mover para a lixeira</button><button class="btn sec" type="button" data-avisar="' + p.id + '">📲 Avisar cliente</button>' + (p.token ? '<a class="btn sec" href="' + esc(linkAcompanhar(p.token)) + '" target="_blank" rel="noopener">🔗 Ver como o cliente</a>' : '') + '</div>';
     if (p.motivo_alteracao) h += '<div class="meta" style="margin-top:8px">Motivo da alteração (o cliente vê): ' + esc(p.motivo_alteracao) + '</div>';
     if (p.obs_cozinha) h += '<div class="msg info" style="margin:10px 0 0">Cozinha: ' + esc(p.obs_cozinha) + '</div>';
     h += '<details><summary>Ver itens (' + (p.pedido_itens || []).length + ')</summary><div class="tabela"><table><thead><tr><th>Código</th><th>Produto</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr></thead><tbody>';
@@ -1532,6 +1533,112 @@
     h += '<div class="rodape"><span>Impresso em ' + esc(new Date().toLocaleString("pt-BR")) + '</span><span>' + esc(p.numero) + '</span></div>';
     return h + '</section>';
   }
+  /* ---------- impressora térmica (cupom 80 mm) ---------- */
+  var CSS_CUPOM = "@page{size:80mm auto;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000}" +
+    "body{width:80mm;padding:3mm 4mm 6mm;font:12px/1.3 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+    ".cp{page-break-after:always;break-after:page}.cp:last-child{page-break-after:auto;break-after:auto}" +
+    ".c{text-align:center}.loja{font-size:17px;font-weight:800}.num{font-size:22px;font-weight:800;margin:2px 0}.mod{font-size:14px;font-weight:800;border:2px solid #000;padding:3px;margin:5px 0;text-align:center}" +
+    ".sep{border-top:1px dashed #000;margin:6px 0}.lin{display:flex;justify-content:space-between;gap:6px}.lin b{white-space:nowrap}" +
+    ".it{margin:4px 0}.it .n{font-weight:700}.it .o{padding-left:8px;font-weight:700}.it .ob{padding-left:8px;font-style:italic}" +
+    ".tot{font-size:16px;font-weight:800}.inv{background:#000;color:#fff;padding:4px;font-weight:800}.peq{font-size:10.5px}.alt{border:2px solid #000;padding:3px;font-weight:800;text-align:center;margin:4px 0}";
+  function cupomPedido(p){
+    var e = function(v){ return esc(v == null ? "" : String(v)); }, entrega = p.modalidade === "entrega";
+    var dt = p.data_desejada ? new Date(p.data_desejada + "T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"}) : "";
+    var h = '<div class="cp"><div class="c loja">DI MERCATTO</div><div class="c num">' + e(p.numero) + '</div><div class="c peq">' + e(statusNome(p.status)) + '</div>';
+    if (p.alterado_em) h += '<div class="alt">PEDIDO ALTERADO (versão ' + (p.versao || 2) + ') — descarte a via anterior</div>';
+    h += '<div class="mod">' + (entrega ? 'ENTREGA' : 'RETIRADA NA LOJA') + '<br>' + e(dt) + (p.horario ? ' · ' + e(p.horario) : '') + '</div>';
+    h += '<div><b>Cliente:</b> ' + e(p.cliente_nome) + '</div><div><b>WhatsApp:</b> ' + e(p.cliente_whatsapp) + '</div>';
+    var cadP = cadDe(p), endP = p.endereco || "", bairroP = p.bairro || "", cepP = p.cep || "";
+    if (!endP && cadP && cadP.rua) { endP = cadP.rua + (cadP.numero ? ", " + cadP.numero : "") + (cadP.complemento ? " — " + cadP.complemento : ""); bairroP = cadP.bairro || ""; cepP = cadP.cep || ""; }
+    if (endP) h += '<div><b>Endereço:</b> ' + e(endP) + (bairroP ? ' — ' + e(bairroP) : '') + (cepP ? ' — CEP ' + e(String(cepP).replace(/^(\d{5})(\d{3})$/, "$1-$2")) : '') + '</div>';
+    if (p.referencia) h += '<div><b>Referência:</b> ' + e(p.referencia) + '</div>';
+    h += '<div><b>Pagamento:</b> ' + e(p.pagamento || "A combinar") + '</div>';
+    if (p.vendedor) h += '<div><b>Vendedor:</b> ' + e(nomeVend(p.vendedor)) + '</div>';
+    h += '<div class="sep"></div>';
+    (p.pedido_itens || []).forEach(function(i){
+      var d = (p.cupom && (S.config || {}).desconto_rateado !== false) ? (i.desconto_centavos || 0) : 0;
+      h += '<div class="it"><div class="lin"><span class="n">' + e(qtdI(i)) + ' ' + e(i.nome) + '</span><b>' + reais((i.subtotal_centavos || 0) - d) + '</b></div>';
+      if (i.opcao) h += '<div class="o">→ ' + e(i.opcao) + '</div>';
+      h += '<div class="peq">cód. ' + e(i.opcao_codigo || i.codigo) + '</div>';
+      if (i.observacao) h += '<div class="ob">Obs.: ' + e(i.observacao) + '</div>';
+      h += '</div>';
+    });
+    h += '<div class="sep"></div>';
+    if (entrega && p.frete_status) h += '<div class="lin"><span>Frete' + (p.distancia_km != null ? ' (' + numBR(p.distancia_km) + ' km)' : '') + '</span><b>' + (p.frete_status === "a_confirmar" ? "a confirmar" : p.frete_status === "gratis" ? "grátis" : reais(p.frete_centavos || 0)) + '</b></div>';
+    if (p.cupom) h += '<div class="lin"><span>Cupom ' + e(p.cupom) + '</span><b>− ' + reais(p.desconto_centavos || 0) + '</b></div>';
+    h += '<div class="lin tot"><span>TOTAL' + (p.total_estimado ? ' ESTIMADO' : '') + '</span><span>' + reais(p.total_centavos || 0) + '</span></div>';
+    if (p.total_estimado) h += '<div class="peq">Valor final após a pesagem: R$ ________</div>';
+    if (p.obs_cozinha) h += '<div class="sep"></div><div class="inv">COZINHA: ' + e(p.obs_cozinha) + '</div>';
+    if (p.observacoes) h += '<div class="sep"></div><div><b>Obs. do cliente:</b> ' + e(p.observacoes) + '</div>';
+    h += '<div class="sep"></div><div class="peq">Pedido feito em ' + e(p.criado_em ? dataHora(p.criado_em) : "") + '<br>Impresso em ' + e(new Date().toLocaleString("pt-BR")) + '</div></div>';
+    return h;
+  }
+  var filaCupom = Promise.resolve();
+  function imprimirCupons(lista, motivo){
+    if (!lista || !lista.length) return filaCupom;
+    filaCupom = filaCupom.then(function(){ return new Promise(function(fim){
+      var fr = null, feito = false, acabar = function(){ if (feito) return; feito = true; setTimeout(function(){ if (fr) fr.remove(); fim(); }, 500); };
+      try {
+        var corpo = lista.map(cupomPedido).join("");
+        fr = document.createElement("iframe"); fr.setAttribute("aria-hidden", "true"); fr.title = "cupom";
+        fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+        document.body.appendChild(fr);
+        var d = fr.contentWindow.document;
+        d.open(); d.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Cupom</title><style>' + CSS_CUPOM + '</style></head><body>' + corpo + '</body></html>'); d.close();
+        fr.contentWindow.addEventListener("afterprint", acabar);
+        setTimeout(function(){ try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (x) { acabar(); } }, 150);
+        setTimeout(acabar, 60000); // reserva: navegador que não avisa o fim da impressão
+        lista.forEach(function(p){ marcarCupom(p.id, motivo); });
+      } catch (x) { acabar(); }
+    }); }).catch(function(){});
+    return filaCupom;
+  }
+  function cfgTermica(){ try { return JSON.parse(localStorage.getItem("dm_termica") || "{}") || {}; } catch (x) { return {}; } }
+  function salvarTermica(c){ try { localStorage.setItem("dm_termica", JSON.stringify(c)); } catch (x) {} }
+  function cuponsFeitos(){ try { return JSON.parse(localStorage.getItem("dm_termica_feitos") || "{}") || {}; } catch (x) { return {}; } }
+  function marcarCupom(id, motivo){ if (motivo !== "chegar" && motivo !== "confirmar") return; var f = cuponsFeitos(); f[motivo + id] = Date.now(); var ks = Object.keys(f); if (ks.length > 400) ks.sort(function(a,b){ return f[a]-f[b]; }).slice(0, ks.length - 400).forEach(function(k){ delete f[k]; }); try { localStorage.setItem("dm_termica_feitos", JSON.stringify(f)); } catch (x) {} }
+  function pendChegar(lista){ try { if (lista) localStorage.setItem("dm_termica_pend", JSON.stringify(lista.slice(-100))); return JSON.parse(localStorage.getItem("dm_termica_pend") || "[]") || []; } catch (x) { return []; } }
+  function autoCupom(ids, motivo){
+    var f = cuponsFeitos(); ids = ids.filter(function(id, i, a){ return !f[motivo + id] && a.indexOf(id) === i; });
+    if (!ids.length || !pode("pedido_imprimir")) return;
+    ids.forEach(function(id){ marcarCupom(id, motivo); }); // marca antes, para não imprimir duas vezes se a consulta repetir
+    var devolver = function(){ var g = cuponsFeitos(); ids.forEach(function(id){ delete g[motivo + id]; }); try { localStorage.setItem("dm_termica_feitos", JSON.stringify(g)); } catch (x) {} if (motivo === "chegar") pendChegar(pendChegar().concat(ids)); };
+    sb.from("pedidos").select("*, pedido_itens(*), cadastros_novos(*)").in("id", ids).order("id").then(function(r){
+      if (r.error || !r.data) { devolver(); return; }
+      if (r.data.length) imprimirCupons(r.data, motivo);
+    }, devolver);
+  }
+  var confDesde = null;
+  function verificarConfirmados(){
+    var c = cfgTermica(); if (!c.confirmar) { confDesde = null; return; }
+    if (!confDesde) { confDesde = c.confirmar_desde || new Date(Date.now() - 300000).toISOString(); }
+    sb.from("pedido_historico").select("pedido_id,em").eq("status", "confirmado").gte("em", confDesde).order("em").limit(200).then(function(r){
+      if (r.error || !r.data || !r.data.length) return;
+      autoCupom(r.data.map(function(x){ return x.pedido_id; }), "confirmar");
+      var ult = r.data[r.data.length - 1].em; confDesde = ult; var c2 = cfgTermica(); if (c2.confirmar) { c2.confirmar_desde = ult; salvarTermica(c2); }
+    });
+  }
+  function cardTermica(){
+    var c = cfgTermica();
+    return '<div class="card" style="margin-top:20px" id="cardTermica"><h2>Impressora térmica (80 mm) — este computador</h2>' +
+      '<p class="dica" style="margin-top:0">Vale só para este computador e este navegador. Ligue apenas no computador que está ligado à impressora térmica. O botão "🧾 Cupom" em cada pedido funciona em qualquer computador.</p>' +
+      '<label class="chk"><input type="checkbox" id="tmChegar"' + (c.chegar ? ' checked' : '') + '> Imprimir sozinho quando <b>chegar pedido novo</b></label>' +
+      '<label class="chk"><input type="checkbox" id="tmConfirmar"' + (c.confirmar ? ' checked' : '') + '> Imprimir sozinho quando o pedido for <b>Confirmado</b> (por qualquer pessoa da equipe)</label>' +
+      '<div class="barra-acoes" style="margin-top:10px"><button class="btn sec" type="button" id="tmTeste">🧾 Imprimir cupom de teste</button><span class="dica" id="tmMsg"></span></div>' +
+      '<details style="margin-top:10px"><summary><b>Para imprimir sem a janela de impressão</b></summary><ol class="dica" style="margin:8px 0 0 18px;padding:0">' +
+      '<li>No Windows, deixe a impressora térmica como <b>impressora padrão</b> (papel 80 mm).</li>' +
+      '<li>Crie um atalho do Chrome com <code>--kiosk-printing</code> no fim do destino, ex.: <code>"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing https://encomendas.dimercatto.com.br/admin.html</code></li>' +
+      '<li>Feche todas as janelas do Chrome e abra o painel por esse atalho. Deixe-o aberto (pode ficar minimizado).</li>' +
+      '<li>Sem esse atalho, a janela de impressão aparece e é só apertar Imprimir.</li></ol></details></div>';
+  }
+  function ligarTermica(){
+    var chg = document.getElementById("tmChegar"); if (!chg) return;
+    var salvar = function(){ var c = cfgTermica(); c.chegar = chg.checked; var conf = document.getElementById("tmConfirmar").checked; if (conf && !c.confirmar) c.confirmar_desde = new Date(Date.now() - 300000).toISOString(); c.confirmar = conf; salvarTermica(c); confDesde = null; document.getElementById("tmMsg").textContent = "Salvo neste computador."; };
+    chg.onchange = salvar; document.getElementById("tmConfirmar").onchange = salvar;
+    document.getElementById("tmTeste").onclick = function(){
+      imprimirCupons([{ id: 0, numero: "TESTE", status: "confirmado", modalidade: "retirada", data_desejada: hojeISO(), horario: "12h às 13h", cliente_nome: "Cupom de teste", cliente_whatsapp: "", pagamento: "Pix", criado_em: new Date().toISOString(), total_centavos: 3890, pedido_itens: [{ nome: "Marmita (exemplo)", codigo: "000", quantidade: 1, unidade: "un", subtotal_centavos: 3890, opcao: "Prato do dia" }] }], "teste");
+    };
+  }
   function carregarScript(src){
     carregarScript.cache = carregarScript.cache || {};
     if (!carregarScript.cache[src]) carregarScript.cache[src] = new Promise(function(ok, falha){ var sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = function(){ delete carregarScript.cache[src]; sc.remove(); falha(new Error("não carregou " + src + " — verifique a internet e tente de novo")); }; document.head.appendChild(sc); });
@@ -1749,7 +1856,7 @@
     }).then(function(){
       selPed = {};
       if (falhas.length) alert(ok + " pedido(s) mudados para \"" + nomeSt + "\". Não foi possível mudar: " + falhas.join(", "));
-      carregarPedidos();
+      carregarPedidos(); if (st === "confirmado") verificarConfirmados();
     });
   }
   function mudarStatus(id, st, sel){
@@ -1764,7 +1871,7 @@
     sb.from("pedidos").update({status: st}).eq("id", id).select("id").then(function(r){
       if (r.error || !r.data || !r.data.length) { if (aba) aba.close(); alert("Não foi possível mudar a situação: " + erroTxt(r.error || "sem permissão")); sel.disabled = false; return; }
       if (avisa) avisarAposStatus(id, st, aba);
-      return sb.from("pedido_historico").insert({pedido_id:id, status:st, por:S.usuario.email}).then(function(){ carregarPedidos(); });
+      return sb.from("pedido_historico").insert({pedido_id:id, status:st, por:S.usuario.email}).then(function(){ carregarPedidos(); if (st === "confirmado") verificarConfirmados(); });
     });
   }
 
@@ -2601,6 +2708,7 @@
     h += '<div><label for="cfgFrMin">Pedido mínimo para entrega (R$) <span class="dica">vazio = sem mínimo</span></label><input type="text" id="cfgFrMin" inputmode="decimal" value="' + rs(fr.minimo_entrega_centavos) + '"></div></div></div>';
     h += '<div id="cfgMsg"></div><button class="btn" type="submit">Salvar configurações</button></form>';
     if (S.temCampanhas && pode("aba_config")) h += '<div class="card" style="margin-top:20px" id="cardCamp"><h2>Campanhas</h2><p class="dica" style="margin-top:0">Natal, Páscoa… aparecem por cima do dia a dia, com prazo e datas próprios. Ligue as categorias em Produtos → Editar categoria → Campanha.</p><div id="campLista"></div><div class="barra-acoes" style="margin-top:10px"><button class="btn" type="button" id="campNova">+ Nova campanha</button></div></div>';
+    if (pode("pedido_imprimir")) h += cardTermica();
     if (S.papel === "admin") h += '<div class="card" style="margin-top:20px" id="cardPerm"><h2>Permissões por perfil</h2><p class="dica" style="margin-top:0">Marque o que cada perfil pode acessar. O administrador sempre acessa tudo. O que for desmarcado some do painel e o sistema também recusa.</p><div id="permTabela"><p class="vazio">Carregando…</p></div></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Equipe com acesso ao painel</h2><div id="equipeLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" style="margin-top:10px"><div class="cresce"><label for="eqEmail">E-mail</label><input type="email" id="eqEmail"></div><div class="cresce"><label for="eqNome">Nome</label><input type="text" id="eqNome"></div><div><label for="eqPapel">Acesso</label><select id="eqPapel"><option value="atendente">Atendente</option><option value="vendedor">Vendedor</option><option value="gerente">Gerente (autoriza, cancela e exclui pedidos)</option><option value="admin">Administrador</option></select></div><button class="btn sec" type="button" id="eqAdd">Adicionar</button></div><p class="dica">Só administradores incluem ou removem pessoas. Depois de incluída, a pessoa entra em "Primeiro acesso? Crie sua senha" com o mesmo e-mail. E-mails fora da equipe não conseguem criar senha.</p></div>';
     h += '<div class="card" style="margin-top:20px"><h2>Vendedores</h2><p class="dica" style="margin-top:0">O link do vendedor é o da loja com <strong>?v=código</strong>. Só códigos cadastrados e ativos são gravados no pedido. O administrador pode trocar o código (muda o link e o QR; os pedidos acompanham). <strong>WhatsApp próprio</strong> (opcional): os pedidos e a Ajuda pelo link da vendedora vão para o celular dela; o pedido continua caindo no painel. Em branco, usa o WhatsApp da loja.</p><div id="vendLista"><p class="vazio">Carregando…</p></div><div class="barra-acoes" id="vendForm" style="margin-top:10px"><div class="cresce"><label for="vdCod">Código (opcional, ex.: ana)</label><input type="text" id="vdCod" maxlength="30" autocapitalize="off" placeholder="Gerado pelo nome"></div><div class="cresce"><label for="vdNome">Nome</label><input type="text" id="vdNome" maxlength="80"></div><div class="cresce"><label for="vdGrupo">Grupo</label><input type="text" id="vdGrupo" maxlength="60" list="vGrupos" placeholder="Escolha ou digite"></div><button class="btn sec" type="button" id="vdAdd">Adicionar</button></div></div>';
@@ -2629,7 +2737,7 @@
     document.getElementById("btnBackup").onclick = baixarBackup;
     mostrarUltimoBackup();
     if (S.papel !== "admin") { ["eqAdd","vdAdd"].forEach(function(id){ var b = document.getElementById(id); b.disabled = true; b.title = "Somente administradores"; }); }
-    carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); } if (document.getElementById("cardCamp")) listarCampanhas();
+    ligarTermica(); carregarEquipe(); carregarVendedores(); if (S.papel === "admin") { carregarCupons(); carregarPermissoes(); } if (document.getElementById("cardCamp")) listarCampanhas();
   }
   function ddmmParaISO(t){
     var m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null;
@@ -3071,12 +3179,14 @@
     document.addEventListener("visibilitychange", function(){ if (!document.hidden) verificarNovos(); });
   }
   function verificarNovos(){
-    atualizarBolhaAv();
+    atualizarBolhaAv(); verificarConfirmados();
+    if (cfgTermica().chegar && pendChegar().length) { var pend = pendChegar(); pendChegar([]); autoCupom(pend, "chegar"); }
     if (ultimoId == null) return;
     sb.from("pedidos").select("id,numero,cliente_nome,data_desejada,total_centavos").gt("id", ultimoId).order("id").then(function(r){
       if (r.error && (r.status === 401 || /jwt|token|auth/i.test(r.error.message || ""))) return sessaoExpirada();
       if (r.error || !r.data || !r.data.length) return;
       ultimoId = r.data[r.data.length - 1].id;
+      if (cfgTermica().chegar) { var pend = pendChegar(); pendChegar([]); autoCupom(pend.concat(r.data.map(function(x){ return x.id; })), "chegar"); }
       novos = novos.concat(r.data);
       mostrarAlerta(); tocarAlarme(); comecarPiscar();
       if (S.aba === "pedidos" && document.getElementById("listaPedidos")) carregarPedidos();

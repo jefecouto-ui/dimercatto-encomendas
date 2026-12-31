@@ -17,6 +17,7 @@ async function abrirPainel(page, base, papel, opts = {}) {
     ['/rpc/', (u, req) => { estado.rpc.push({ u, corpo: req.postData() }); return { json: u.includes('definir_vendedor_pedido') ? { vendedor: 'vendab' } : {} }; }],
     ['/campanhas', (u, req) => { if (req.method() !== 'GET') { estado.camp = (estado.camp || []).concat({ m: req.method(), u: decodeURIComponent(u), corpo: req.postData() }); return { json: [Object.assign({ id: 9 }, JSON.parse(req.postData() || '{}'))] }; } return { json: opts.campanhas || [] }; }],
     ['/permissoes_perfil', (u, req) => { estado.perm = (estado.perm || []).concat({ u, metodo: req.method(), corpo: req.postData() }); return req.method() === 'POST' ? { json: [{ papel: 'atendente' }] } : { json: opts.permissoes || [] }; }],
+    ['/pedido_historico', (u, req) => ({ json: req.method() === 'GET' && /status=eq\.confirmado/.test(decodeURIComponent(u)) ? (opts.historicoConf || []) : [] })],
     ['/equipe', [{ email: user.email, nome: 'Pessoa Teste', papel }]],
     ['/vendedores', VENDEDORES],
     ['/produtos_fornecedor', []],
@@ -260,4 +261,43 @@ module.exports['sabores: esgotar um sabor no painel'] = async ({ page, base }) =
   await page.locator('[data-opcesg="77|1"]').click();
   await page.waitForFunction(() => { const b = document.querySelector('[data-opcesg="77|1"]'); return b && !b.classList.contains('esg'); });
   afirmar(!('esgotados' in est.prodPatch[1].opcoes), 'não voltou o sabor: ' + JSON.stringify(est.prodPatch[1]));
+};
+
+// captura cada cupom térmico impresso (o iframe some depois da impressão)
+async function vigiarCupons(page, termica) {
+  await page.addInitScript(cfg => {
+    window.__cupons = [];
+    if (cfg) localStorage.setItem('dm_termica', JSON.stringify(cfg));
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.tagName === 'IFRAME' && n.title === 'cupom') setTimeout(() => { try { window.__cupons.push(n.contentDocument.body.innerText); } catch (e) {} }, 50); }))).observe(document, { childList: true, subtree: true });
+  }, termica || null);
+}
+module.exports['térmica: botão Cupom imprime o pedido completo em 80 mm'] = async ({ page, base }) => {
+  await vigiarCupons(page);
+  const p = Object.assign({}, PEDIDOS[0], { numero: 'DM-0901', modalidade: 'entrega', horario: '12h às 13h', pagamento: 'Pix', endereco: 'Rua Exemplo, 10', bairro: 'Graça', frete_status: 'calculado', frete_centavos: 950, distancia_km: 0.8, total_centavos: 7730, obs_cozinha: 'Sem cebola',
+    pedido_itens: [{ codigo: 'MARM-QUI', nome: 'Marmita Di Mercatto Quinta', opcao: 'Picanha suína, Feijão tropeiro', opcao_codigo: '254866', quantidade: 1, unidade: 'un', subtotal_centavos: 3890 }, { codigo: 'SOPA-QUI', nome: 'Sopa Di Mercatto Quinta', opcao: 'Legumes', quantidade: 1, unidade: 'un', subtotal_centavos: 2490, observacao: 'bem quente' }] });
+  await abrirPainel(page, base, 'admin', { pedidos: [p] });
+  await page.locator('[data-cupom]').first().click();
+  await page.waitForFunction(() => window.__cupons.length > 0, null, { timeout: 5000 });
+  const t = await page.evaluate(() => window.__cupons[0]);
+  afirmar(/DI MERCATTO/.test(t) && /DM-0901/.test(t) && /ENTREGA/.test(t) && /Picanha su/.test(t) && /254866/.test(t) && /Frete/.test(t) && /R\$\s*77,30/.test(t) && /COZINHA: Sem cebola/.test(t), 'cupom incompleto: ' + t.slice(0, 400));
+  if (process.env.FOTO && page.viewportSize().width > 500) {
+    const html = await page.evaluate(() => { const fr = document.querySelector('iframe[title=cupom]'); return fr ? fr.contentDocument.documentElement.outerHTML : ''; });
+    if (html) { const pg = await page.context().newPage(); await pg.setViewportSize({ width: 302, height: 900 }); await pg.setContent(html); await pg.screenshot({ path: '/tmp/cupom-80mm.png', fullPage: true }); await pg.close(); }
+  }
+};
+module.exports['térmica: imprime sozinho ao chegar e ao confirmar'] = async ({ page, base }) => {
+  await vigiarCupons(page, { chegar: true, confirmar: true, confirmar_desde: '2020-01-01T00:00:00Z' });
+  await abrirPainel(page, base, 'admin', { historicoConf: [{ pedido_id: 901, em: '2099-01-01T00:00:00Z' }] });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => window.__cupons.length >= 2, null, { timeout: 8000 });
+  const n1 = await page.evaluate(() => window.__cupons.length);
+  // de novo: não pode imprimir outra vez os mesmos pedidos
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(1500);
+  const n2 = await page.evaluate(() => window.__cupons.length);
+  afirmar(n2 === n1, 'imprimiu de novo os mesmos pedidos (' + n1 + ' → ' + n2 + ')');
+  await page.locator('[data-aba="config"]').click();
+  await page.waitForSelector('#cardTermica');
+  afirmar(await page.isChecked('#tmChegar') && await page.isChecked('#tmConfirmar'), 'opções da térmica não aparecem marcadas');
+  if (process.env.FOTO) { await page.locator('#cardTermica').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/termica-cfg-' + page.viewportSize().width + '.png' }); }
 };

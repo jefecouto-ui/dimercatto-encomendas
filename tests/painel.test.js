@@ -228,3 +228,20 @@ module.exports['campanhas: cadastrar campanha e ligar categoria'] = async ({ pag
   const d = JSON.parse(c.corpo);
   afirmar(d.prefixo === 'PASC' && d.prazo_em === '2027-03-26T12:00:00-03:00' && JSON.stringify(d.datas_retirada) === '["2027-03-27","2027-03-28"]', 'dados errados: ' + c.corpo);
 };
+module.exports['campanhas: filtro por campanha em Pedidos, Produção e Financeiro'] = async ({ page, base }) => {
+  const est = await abrirPainel(page, base, 'admin', { campanhas: [{ id: 3, nome: 'Natal 2026', prefixo: 'NAT', ativa: true, datas_retirada: [] }] });
+  const ultima = () => decodeURIComponent((est.urls || []).slice(-1)[0] || '');
+  await page.selectOption('#fCamp', '3'); await page.waitForTimeout(400);
+  afirmar(/campanha_id=eq\.3/.test(ultima()), 'Pedidos não filtrou pela campanha: ' + ultima());
+  await page.selectOption('#fCamp', '__dia'); await page.waitForTimeout(400);
+  afirmar(/campanha_id=is\.null/.test(ultima()), 'Pedidos não filtrou o dia a dia');
+  if (process.env.FOTO) { await page.locator('#fCamp').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/filtro-' + page.viewportSize().width + '.png' }); }
+  await page.locator('[data-aba="producao"]').click();
+  await page.waitForSelector('#prCamp');
+  afirmar(await page.inputValue('#prCamp') === '__dia', 'a escolha deveria valer também na Ordem de produção');
+  await page.selectOption('#prCamp', '3'); await page.waitForTimeout(400);
+  afirmar((est.urls || []).some(u => /pedido_itens/.test(decodeURIComponent(u)) && /campanha_id=eq\.3/.test(decodeURIComponent(u))), 'Produção não filtrou');
+  await page.locator('[data-aba="financeiro"]').click();
+  await page.waitForSelector('#finCamp'); await page.waitForTimeout(400);
+  afirmar(/campanha_id=eq\.3/.test(ultima()), 'Financeiro não filtrou');
+};

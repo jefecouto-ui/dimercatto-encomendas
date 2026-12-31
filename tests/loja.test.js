@@ -200,3 +200,14 @@ module.exports['dia a dia: categoria com um produto mostra o card largo'] = asyn
   afirmar(opc.length === 2 && /Prato A/.test(opc[0]), 'opções do dia não aparecem no card: ' + JSON.stringify(opc));
   if (process.env.FOTO) await page.screenshot({ path: '/tmp/um-prod-' + page.viewportSize().width + '.png' });
 };
+
+module.exports['prazo: loja fechada também no tema dia a dia'] = async ({ page, base }) => {
+  const cfg = cfgPrazo('2020-12-23', '00:00').filter(c => c.chave !== 'tema').concat([{ chave: 'tema', valor: 'dia_a_dia' }]);
+  await abrir(page, base, [['/configuracoes', cfg]]);
+  const av = page.locator('.encerrado');
+  afirmar(await av.count() === 1 && /Pedidos online fechados/.test(await av.innerText()), 'tema dia a dia não mostrou a loja fechada');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/fechada-' + page.viewportSize().width + '.png' });
+  await page.locator('.cat-tile', { hasText: 'Salgados' }).first().click();
+  await page.waitForSelector('text=Coxinha Teste (cento)', { timeout: 8000 });
+  afirmar(await page.locator('.btn-add:visible, [data-acao="mais"]:visible').count() === 0, 'com a loja fechada ainda dá para adicionar produtos');
+};

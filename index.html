@@ -1286,6 +1286,7 @@
   function horaTxt(){ var h = String(estado.config.prazo_hora || "").slice(0,5).split(":"); return h[1] === "00" ? (+h[0]) + "h" : (+h[0]) + "h" + h[1]; }
   function avisoEncerrado(){
     var p = String(estado.config.prazo_data).split("-");
+    if (temaDia()) return '<div class="encerrado" role="alert"><strong>Pedidos online fechados no momento</strong>' + (reabreTxt() || ' Para falar com a loja, use o WhatsApp.') + '</div>';
     return '<div class="encerrado" role="alert"><strong>Encomendas encerradas</strong>Recebemos pedidos até ' + p[2] + '/' + p[1] + ' às ' + horaTxt() + '.' + (reabreTxt() || ' Obrigado pela preferência! Para falar com a loja, use o WhatsApp.') + '</div>';
   }
   function chipPrazo(){
@@ -1307,7 +1308,7 @@
     var cfg = estado.config, h = "", cats = catsComProdutos();
     var semCat = estado.produtos.filter(function(p){ return !estado.categorias.some(function(c){ return c.id === p.categoria_id; }); });
     if (temaDia()) {
-      h += '<section class="capa-dia" aria-label="Apresentação">';
+      h += '<section class="capa-dia" aria-label="Apresentação">' + chipPrazo();
       h += '<img class="logo-capa" src="img/logo-dimercatto.webp" alt="Di Mercatto" width="290" height="137">';
       h += '<div class="script">' + esc(cfg.dia_titulo || "Peça online") + '</div>';
       h += '<h1>' + esc(cfg.dia_subtitulo || "O melhor da Di Mercatto, do café da manhã à jantinha.") + '</h1>';

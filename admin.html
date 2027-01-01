@@ -96,6 +96,17 @@
   .barra-acoes .cresce{flex:1;min-width:180px}
   label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
   .dica{font-weight:500;color:var(--suave);font-size:13px}
+  /* Produtos: blocos "Loja do dia a dia" e um por campanha (Natal…), no fim e recolhidos */
+  .secao-prod{background:#fff;border:1px solid var(--borda);border-radius:14px;margin:0 0 16px;overflow:hidden}
+  .secao-prod>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 18px;background:var(--vinho);color:#fff}
+  .secao-prod>summary::-webkit-details-marker{display:none}
+  .secao-prod>summary::before{content:"▸";font-size:14px;transition:transform .15s;display:inline-block}
+  .secao-prod[open]>summary::before{transform:rotate(90deg)}
+  .secao-prod .sp-tit{font-size:18px;font-weight:800}
+  .secao-prod .sp-sub{font-size:13px;opacity:.85}
+  .secao-prod.camp>summary{background:#5B4A42}
+  .secao-prod .sp-corpo{padding:4px 18px 14px}
+  @media (max-width:600px){ .secao-prod .sp-corpo{padding:4px 10px 12px} .secao-prod>summary{padding:12px 12px} }
   .loja-st{padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.4}
   .loja-st.aberta{background:#E8F5EC;color:#1E5B35}
   .loja-st.fechada{background:#FCEBEA;color:#8A2320}
@@ -2364,6 +2375,7 @@
       desenharFotos(); desenharProdutos();
     });
   };
+  var abertasProd = {};
   function desenharProdutos(){
     var b = buscaProd.trim().toLowerCase(), h = "";
     // lista de produtos ativos sem foto (ficam fora da loja enquanto a opção estiver ligada)
@@ -2378,7 +2390,23 @@
     var lista = S.produtos.filter(function(p){ return !b || p.nome.toLowerCase().indexOf(b) >= 0 || p.codigo.toLowerCase().indexOf(b) >= 0; });
     var grupos = S.categorias.map(function(c){ return {cat:c, itens: lista.filter(function(p){ return p.categoria_id === c.id; })}; });
     grupos.push({cat:null, itens: lista.filter(function(p){ return !catPorId(p.categoria_id); })});
+    // Separação: primeiro a loja do dia a dia (na loja antes das ocultas); cada campanha (Natal…) num bloco próprio no fim, recolhido
+    var secoes = [{ id: "dia", titulo: "Loja do dia a dia", sub: "Produtos que ficam sempre na loja", grupos: [] }];
+    (S.campanhas || []).forEach(function(k){ secoes.push({ id: "camp" + k.id, titulo: k.nome, sub: "Campanha · " + situacaoCamp(k)[0], camp: k, grupos: [] }); });
     grupos.forEach(function(g){
+      var cid = g.cat && g.cat.campanha_id, sec = cid && secoes.filter(function(x){ return x.camp && x.camp.id === cid; })[0];
+      (sec || secoes[0]).grupos.push(g);
+    });
+    secoes[0].grupos.sort(function(a, b2){ return (b2.cat ? (b2.cat.ativo ? 1 : 0) : -1) - (a.cat ? (a.cat.ativo ? 1 : 0) : -1); });
+    secoes.forEach(function(sec){
+      var qtd = sec.grupos.reduce(function(t, g){ return t + g.itens.length; }, 0);
+      if (!qtd && (b || sec.camp)) return;
+      var abre = !sec.camp || !!b || abertasProd[sec.id];
+      h += '<details class="secao-prod' + (sec.camp ? ' camp' : '') + '" data-secao="' + sec.id + '"' + (abre ? ' open' : '') + '><summary><span class="sp-tit">' + esc(sec.titulo) + '</span><span class="sp-sub">' + esc(sec.sub) + ' · ' + qtd + ' produto' + (qtd === 1 ? '' : 's') + '</span></summary><div class="sp-corpo">';
+      sec.grupos.forEach(desenharGrupo);
+      h += '</div></details>';
+    });
+    function desenharGrupo(g){
       if (!g.itens.length && (!g.cat || b)) return;
       h += '<div class="cab-setor"><span class="icone-cat">' + DM_svg(g.cat ? g.cat.icone : "talheres", 22) + '</span>' + esc(g.cat ? g.cat.nome : "Sem categoria");
       if (g.cat) h += (g.cat.ativo ? '' : ' <span class="tag off">oculta</span>') + (g.cat.foto_url ? ' <span class="tag" title="Tem foto de capa: os produtos aparecem sem foto na loja">📷 capa</span>' : '') + (g.cat.pedido_de || g.cat.pedido_ate ? ' <span class="tag">⏰ ' + (g.cat.pedido_de ? String(g.cat.pedido_de).slice(0,5) : '') + '–' + (g.cat.pedido_ate ? String(g.cat.pedido_ate).slice(0,5) : '') + '</span>' : '') + ' <button class="btn sec peq" type="button" data-togcat="' + g.cat.id + '">' + (g.cat.ativo ? 'Tirar da loja' : 'Colocar na loja') + '</button> <button class="btn sec peq" type="button" data-editcat="' + g.cat.id + '">Editar categoria / horário</button>';
@@ -2394,9 +2422,10 @@
         h += '<td><button type="button" class="btn peq" data-edit="' + p.id + '">Editar</button></td></tr>';
       });
       h += '</tbody></table></div>';
-    });
+    }
     if (!h) h = '<p class="vazio">Nenhum produto encontrado.</p>';
     var box = document.getElementById("listaProd"); box.innerHTML = h;
+    box.querySelectorAll("details.secao-prod").forEach(function(d){ d.addEventListener("toggle", function(){ abertasProd[d.dataset.secao] = d.open; }); });
     box.querySelectorAll("[data-edit]").forEach(function(x){ x.onclick = function(){ abrirProduto(S.produtos.filter(function(p){ return p.id === +x.dataset.edit; })[0]); }; });
     function salvarOrdem(lista){
       lista.forEach(function(p, i){ p.ordem = (i + 1) * 10; }); desenharProdutos();

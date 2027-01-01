@@ -22,7 +22,7 @@ async function abrirPainel(page, base, papel, opts = {}) {
     ['/vendedores', VENDEDORES],
     ['/produtos_fornecedor', []],
     ['/produtos', (u, req) => { if (req.method() === 'PATCH') { const c = JSON.parse(req.postData() || '{}'); estado.prodPatch = (estado.prodPatch || []).concat(c); const base0 = (opts.produtos || LOJA.produtos).find(p => decodeURIComponent(u).includes('id=eq.' + p.id)) || {}; return { json: [Object.assign({}, base0, c)] }; } return { json: opts.produtos || LOJA.produtos }; }],
-    ['/categorias', LOJA.categorias],
+    ['/categorias', (u, req) => ({ json: opts.categorias || LOJA.categorias })],
     ['/pedidos', u => { estado.urls = (estado.urls || []).concat(u); if (estado.expirou && u.includes('id=gt')) return { status: 401, json: { code: 'PGRST301', message: 'JWT expired' } }; const v = decodeURIComponent(u).match(/vendedor=(eq\.[a-z]+|is\.null)/); let ps = opts.pedidos || PEDIDOS; if (v) ps = ps.filter(p => v[1] === 'is.null' ? !p.vendedor : p.vendedor === v[1].slice(3)); return { json: ps }; }],
   ]);
   await page.goto(base + '/admin.html');
@@ -324,4 +324,17 @@ module.exports['loja: abrir e fechar pelo painel'] = async ({ page, base }) => {
   const a = grav[1].reduce((o, x) => (o[x.chave] = x.valor, o), {});
   afirmar(a.prazo_data === '' && a.prazo_hora === '' && a.prazo_reabre === '', 'abrir gravou errado: ' + JSON.stringify(a));
   if (process.env.FOTO) { await page.locator('#cardLoja').scrollIntoViewIfNeeded(); await page.screenshot({ path: '/tmp/loja-aberta-painel-' + page.viewportSize().width + '.png' }); }
+};
+
+module.exports['produtos: Natal separado da loja do dia a dia, no fim e recolhido'] = async ({ page, base }) => {
+  const cats = LOJA.categorias.map((c, i) => Object.assign({}, c, { campanha_id: i === 0 ? 4 : null }));
+  const natal = { id: 4, nome: 'Natal 2026', prefixo: 'NAT', ativa: true, vitrine_de: '2020-11-29T03:00:00Z', vitrine_ate: '2020-12-31T03:00:00Z', prazo_em: '2020-12-30T15:00:00Z', datas_retirada: [] };
+  await abrirPainel(page, base, 'admin', { categorias: cats, campanhas: [natal] });
+  await page.locator('[data-aba="produtos"]').click();
+  await page.waitForSelector('details.secao-prod');
+  const secs = await page.$$eval('details.secao-prod', ds => ds.map(d => ({ id: d.dataset.secao, open: d.open, t: d.querySelector('.sp-tit').textContent })));
+  afirmar(secs.length === 2 && secs[0].id === 'dia' && secs[0].open && secs[1].t === 'Natal 2026' && !secs[1].open, 'seções erradas: ' + JSON.stringify(secs));
+  const nomeNatal = cats[0].nome;
+  afirmar(await page.locator('details[data-secao="dia"] .cab-setor', { hasText: nomeNatal }).count() === 0, 'categoria do Natal apareceu na loja do dia a dia');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/ds-prod-' + page.viewportSize().width + '.png', fullPage: true });
 };

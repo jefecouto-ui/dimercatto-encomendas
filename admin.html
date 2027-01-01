@@ -97,6 +97,9 @@
   label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
   .dica{font-weight:500;color:var(--suave);font-size:13px}
   /* Produtos: blocos "Loja do dia a dia" e um por campanha (Natal…), no fim e recolhidos */
+  .busca-cat{display:flex;align-items:center;gap:10px;margin:2px 0 8px;max-width:520px}
+  .busca-cat input{flex:1;min-height:38px!important;font-size:14px}
+  .busca-cat .dica{white-space:nowrap;font-weight:700}
   .secao-prod{background:#fff;border:1px solid var(--borda);border-radius:14px;margin:0 0 16px;overflow:hidden}
   .secao-prod>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 18px;background:var(--vinho);color:#fff}
   .secao-prod>summary::-webkit-details-marker{display:none}
@@ -2444,7 +2447,8 @@
       desenharFotos(); desenharProdutos();
     });
   };
-  var abertasProd = {};
+  var abertasProd = {}, buscasCat = {};
+  function semAcentoP(t){ return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
   function desenharProdutos(){
     var b = buscaProd.trim().toLowerCase(), h = "";
     // lista de produtos ativos sem foto (ficam fora da loja enquanto a opção estiver ligada)
@@ -2482,10 +2486,12 @@
       h += '</div>';
       if (!g.itens.length) { h += '<p class="dica">Nenhum produto nesta categoria.</p>'; return; }
       g.itens.sort(function(a, b2){ return (a.ordem || 0) - (b2.ordem || 0) || a.nome.localeCompare(b2.nome, "pt-BR"); });
+      var kc = g.cat ? String(g.cat.id) : "sem", bq = buscasCat[kc] || "";
+      h += '<div class="busca-cat"><input type="search" data-buscacat="' + kc + '" value="' + esc(bq) + '" placeholder="🔎 Buscar em ' + esc(g.cat ? g.cat.nome : "Sem categoria") + ' (nome ou código)" aria-label="Buscar produtos em ' + esc(g.cat ? g.cat.nome : "Sem categoria") + '"><span class="dica" data-buscacont="' + kc + '"></span></div>';
       if (g.cat && !b) h += '<div class="dica" style="margin:4px 0 6px">Ordem na loja: use ⤒ ↑ ↓ ⤓ para mover, ou <button class="btn sec peq" type="button" data-ordenaaz="' + g.cat.id + '">Ordenar A→Z</button> <button class="btn sec peq" type="button" data-ordenapreco="' + g.cat.id + '">Ordenar por preço</button></div>';
       h += '<div class="tabela"><table><thead><tr>' + (b ? '' : '<th title="Ordem na loja">Ordem</th>') + '<th>Código</th><th>Nome</th><th class="num">Preço</th><th>Venda</th><th>Situação</th><th></th></tr></thead><tbody>';
       g.itens.forEach(function(p, idx){
-        h += '<tr>' + (b ? '' : '<td class="ordem-btns" style="white-space:nowrap"><button type="button" class="btn sec peq" data-mover="topo" data-pid="' + p.id + '" title="Mover para o topo"' + (idx ? '' : ' disabled') + '>⤒</button><button type="button" class="btn sec peq" data-mover="sobe" data-pid="' + p.id + '" title="Subir"' + (idx ? '' : ' disabled') + '>↑</button><button type="button" class="btn sec peq" data-mover="desce" data-pid="' + p.id + '" title="Descer"' + (idx < g.itens.length - 1 ? '' : ' disabled') + '>↓</button><button type="button" class="btn sec peq" data-mover="fim" data-pid="' + p.id + '" title="Mover para o fim"' + (idx < g.itens.length - 1 ? '' : ' disabled') + '>⤓</button></td>') + '<td>' + esc(p.codigo) + (p.ean ? '<div class="dica" title="Código de barras">▮▯ ' + esc(p.ean) + '</div>' : '') + '</td><td><div style="display:flex;gap:8px;align-items:center">' + (p.foto_url ? '<img src="' + esc(p.foto_url) + '" alt="" width="40" height="40" style="object-fit:cover;border-radius:8px;flex:none" loading="lazy">' : '') + '<div><strong>' + esc(p.nome) + '</strong>' + (p.descricao_caixa ? '<div class="dica">' + esc(p.descricao_caixa) + '</div>' : '') + '</div></div></td>';
+        h += '<tr data-bcat="' + kc + '" data-btxt="' + esc(semAcentoP(p.nome + " " + p.codigo + " " + (p.subcategoria || ""))) + '">' + (b ? '' : '<td class="ordem-btns" style="white-space:nowrap"><button type="button" class="btn sec peq" data-mover="topo" data-pid="' + p.id + '" title="Mover para o topo"' + (idx ? '' : ' disabled') + '>⤒</button><button type="button" class="btn sec peq" data-mover="sobe" data-pid="' + p.id + '" title="Subir"' + (idx ? '' : ' disabled') + '>↑</button><button type="button" class="btn sec peq" data-mover="desce" data-pid="' + p.id + '" title="Descer"' + (idx < g.itens.length - 1 ? '' : ' disabled') + '>↓</button><button type="button" class="btn sec peq" data-mover="fim" data-pid="' + p.id + '" title="Mover para o fim"' + (idx < g.itens.length - 1 ? '' : ' disabled') + '>⤓</button></td>') + '<td>' + esc(p.codigo) + (p.ean ? '<div class="dica" title="Código de barras">▮▯ ' + esc(p.ean) + '</div>' : '') + '</td><td><div style="display:flex;gap:8px;align-items:center">' + (p.foto_url ? '<img src="' + esc(p.foto_url) + '" alt="" width="40" height="40" style="object-fit:cover;border-radius:8px;flex:none" loading="lazy">' : '') + '<div><strong>' + esc(p.nome) + '</strong>' + (p.descricao_caixa ? '<div class="dica">' + esc(p.descricao_caixa) + '</div>' : '') + '</div></div></td>';
         h += '<td class="num">' + reais(p.preco_centavos) + '</td><td>' + unid(p.unidade) + (p.peso_unidade_g ? ' · <b>pedido por unidade (' + numBR(p.peso_unidade_g) + ' g)</b>' : '') + ' · mín. ' + numBR(p.minimo) + ' · +' + numBR(p.incremento) + (p.valor_estimado ? '<div class="dica">valor estimado</div>' : '') + '</td>';
         h += '<td><button type="button" class="btn sec peq" data-toggle="' + p.id + '" title="Mudar disponibilidade">' + (p.ativo ? '✓ Na loja' : 'Fora da loja') + '</button> <button type="button" class="btn sec peq" data-esg="' + p.id + '" title="Marcar/desmarcar esgotado"' + (p.esgotado ? ' style="background:#2E211B;color:#fff"' : '') + '>' + (p.esgotado ? 'Esgotado' : 'Tem estoque') + '</button>' + (p.antecedencia_dias != null ? '<div class="dica">antecedência: ' + p.antecedencia_dias + ' dia(s)</div>' : '') + (p.dias_semana ? '<div class="dica">dias: ' + p.dias_semana.map(function(d){ return ["dom","seg","ter","qua","qui","sex","sáb"][d]; }).join(", ") + '</div>' : '') + (p.opcoes && p.opcoes.itens ? chipsSabores(p) : '') + '</td>';
         h += '<td><button type="button" class="btn peq" data-edit="' + p.id + '">Editar</button></td></tr>';
@@ -2494,6 +2500,12 @@
     }
     if (!h) h = '<p class="vazio">Nenhum produto encontrado.</p>';
     var box = document.getElementById("listaProd"); box.innerHTML = h;
+    function filtrarCat(kc){
+      var q = semAcentoP(buscasCat[kc] || "").split(/\s+/).filter(Boolean), tot = 0, vis = 0;
+      box.querySelectorAll('tr[data-bcat="' + kc + '"]').forEach(function(tr){ tot++; var ok = q.every(function(w){ return tr.dataset.btxt.indexOf(w) >= 0; }); tr.hidden = !ok; if (ok) vis++; });
+      var c = box.querySelector('[data-buscacont="' + kc + '"]'); if (c) c.textContent = q.length ? vis + " de " + tot : "";
+    }
+    box.querySelectorAll("[data-buscacat]").forEach(function(inp){ inp.oninput = function(){ buscasCat[inp.dataset.buscacat] = inp.value; filtrarCat(inp.dataset.buscacat); }; if (inp.value) filtrarCat(inp.dataset.buscacat); });
     box.querySelectorAll("details.secao-prod").forEach(function(d){ d.addEventListener("toggle", function(){ abertasProd[d.dataset.secao] = d.open; }); });
     box.querySelectorAll("[data-edit]").forEach(function(x){ x.onclick = function(){ abrirProduto(S.produtos.filter(function(p){ return p.id === +x.dataset.edit; })[0]); }; });
     function salvarOrdem(lista){

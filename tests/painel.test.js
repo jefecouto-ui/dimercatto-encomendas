@@ -352,3 +352,21 @@ module.exports['pedidos: a lista abre só com os recebidos hoje'] = async ({ pag
   await page.waitForFunction(k => true, n);
   afirmar(await page.inputValue('#fRec') === '', 'escolher a data de entrega devia liberar "Qualquer dia" em Recebidos');
 };
+
+module.exports['produtos: busca dentro de cada categoria (nome ou código)'] = async ({ page, base }) => {
+  await abrirPainel(page, base, 'admin');
+  await page.locator('[data-aba="produtos"]').click();
+  const inp = page.locator('[data-buscacat]').first();
+  await inp.waitFor({ timeout: 8000 });
+  const kc = await inp.getAttribute('data-buscacat');
+  const linhas = page.locator('tr[data-bcat="' + kc + '"]');
+  const total = await linhas.count();
+  const cod = (await linhas.first().locator('td').nth(1).innerText()).trim();
+  await inp.fill(cod);
+  afirmar(await page.locator('tr[data-bcat="' + kc + '"]:not([hidden])').count() === 1, 'busca pelo código devia deixar 1 produto');
+  await inp.fill('empada');
+  afirmar(await page.locator('tr[data-bcat="' + kc + '"]:not([hidden])', { hasText: 'Empada' }).count() === 1 && await page.locator('tr[data-bcat="' + kc + '"]:not([hidden])').count() === 1, 'busca por nome sem acento/maiúscula falhou');
+  if (process.env.FOTO) await page.screenshot({ path: '/tmp/busca-cat-' + page.viewportSize().width + '.png' });
+  await inp.fill('');
+  afirmar(await page.locator('tr[data-bcat="' + kc + '"]:not([hidden])').count() === total, 'limpar a busca devia mostrar todos');
+};

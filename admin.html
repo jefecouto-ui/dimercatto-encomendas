@@ -1069,11 +1069,14 @@
   }
 
   /* ================= PEDIDOS ================= */
-  var filtroPed = { de: hojeISO(), ate: "", status: "", horario: "", busca: "", ordem: "chegada", origem: "", vendedor: "" };
+  // A lista abre só com os pedidos que CHEGARAM hoje; outros dias, só filtrando (Recebidos ou Data de entrega)
+  var filtroPed = { recebido: "hoje", de: "", ate: "", status: "", horario: "", busca: "", ordem: "chegada", origem: "", vendedor: "" };
+  function diaBahia(desloc){ var d = new Date(Date.now() + (desloc || 0) * 86400000).toLocaleString("sv-SE", { timeZone: "America/Bahia" }); return d.slice(0, 10); }
   function abaPedidos(){
     var h = '<h1>Pedidos</h1><div class="card nao-imprimir">';
     h += '<div style="margin-bottom:12px"><label for="fBuscaPed">🔎 Buscar pedido <span class="dica">nome do cliente, número (ex.: NAT-0024 ou 24) ou WhatsApp — procura em todas as datas</span></label><input type="search" id="fBuscaPed" autocomplete="off" placeholder="Ex.: Maria, NAT-0024, 24 ou 71987…" value="' + esc(filtroPed.busca) + '"></div>';
     h += '<div class="barra-acoes">';
+    h += '<div><label for="fRec">Recebidos</label><select id="fRec">' + [["hoje","Hoje"],["ontem","Ontem"],["7d","Últimos 7 dias"],["","Qualquer dia"]].map(function(o){ return '<option value="' + o[0] + '"' + (filtroPed.recebido === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></div>';
     h += '<div><label for="fDe">Data de entrega — de</label><input type="date" id="fDe" value="' + esc(filtroPed.de) + '"></div>';
     h += '<div><label for="fAte">até <span class="dica">opcional</span></label><input type="date" id="fAte" value="' + esc(filtroPed.ate) + '"></div>';
     h += '<div><label for="fSt">Situação</label><select id="fSt"><option value="">Todas</option>' + STATUS.map(function(s){ return '<option value="' + s[0] + '"' + (filtroPed.status === s[0] ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select></div>';
@@ -1085,6 +1088,8 @@
     h += '<div><label for="fOrdem">Ordenar por</label><select id="fOrdem"><option value="chegada"' + (filtroPed.ordem === "chegada" ? " selected" : "") + '>Chegada (mais novos em cima)</option><option value="retirada"' + (filtroPed.ordem === "retirada" ? " selected" : "") + '>Data e hora de retirada</option></select></div>';
     h += '<button class="btn sec" id="fAtualizar" type="button">Atualizar</button><button class="btn" id="fInserir" type="button">➕ Inserir pedido</button><button class="btn sec" id="fLixeira" type="button">' + (filtroPed.lixeira ? '← Voltar aos pedidos' : '🗑 Lixeira') + '</button></div></div><div id="listaPedidos"><p class="vazio">Carregando pedidos…</p></div>';
     main.innerHTML = h;
+    document.getElementById("fRec").onchange = function(){ filtroPed.recebido = this.value; carregarPedidos(); };
+    ["fDe","fAte"].forEach(function(id){ document.getElementById(id).addEventListener("change", function(){ if (this.value && filtroPed.recebido) { filtroPed.recebido = ""; document.getElementById("fRec").value = ""; } }); });
     ["fDe","fAte","fSt","fHor"].forEach(function(id){ var el = document.getElementById(id); if (el) el.onchange = function(){ filtroPed.de = document.getElementById("fDe").value; filtroPed.ate = document.getElementById("fAte").value; filtroPed.status = document.getElementById("fSt").value; var fh = document.getElementById("fHor"); filtroPed.horario = fh ? fh.value : ""; carregarPedidos(); }; });
     document.getElementById("fOrdem").onchange = function(){ filtroPed.ordem = this.value; carregarPedidos(); };
     document.getElementById("fOri").onchange = function(){ filtroPed.origem = this.value; carregarPedidos(); };
@@ -1112,6 +1117,9 @@
     } else {
       if (filtroPed.de) q = q.gte("data_desejada", filtroPed.de);
       if (filtroPed.ate) q = q.lte("data_desejada", filtroPed.ate);
+      if (filtroPed.recebido === "hoje") q = q.gte("criado_em", diaBahia(0) + "T00:00:00-03:00");
+      else if (filtroPed.recebido === "ontem") q = q.gte("criado_em", diaBahia(-1) + "T00:00:00-03:00").lt("criado_em", diaBahia(0) + "T00:00:00-03:00");
+      else if (filtroPed.recebido === "7d") q = q.gte("criado_em", diaBahia(-6) + "T00:00:00-03:00");
     }
     if (filtroPed.status) q = q.eq("status", filtroPed.status);
     if (filtroPed.horario) q = q.eq("horario", filtroPed.horario);
@@ -1124,7 +1132,7 @@
       var box = document.getElementById("listaPedidos"); if (!box) return;
       if (r.error) { box.innerHTML = '<div class="msg erro">' + esc(erroTxt(r.error)) + '</div>'; return; }
       var ps = r.data || [];
-      if (!ps.length) { box.innerHTML = '<p class="vazio">' + (busca ? 'Nenhum pedido encontrado para “' + esc(busca) + '”.' : 'Nenhum pedido encontrado para esse filtro.') + '</p>'; return; }
+      if (!ps.length) { box.innerHTML = '<p class="vazio">' + (busca ? 'Nenhum pedido encontrado para “' + esc(busca) + '”.' : (filtroPed.recebido === "hoje" && !filtroPed.de && !filtroPed.ate ? 'Nenhum pedido chegou hoje ainda. Para ver outros dias, mude o filtro <b>Recebidos</b> ou escolha a <b>Data de entrega</b>.' : 'Nenhum pedido encontrado para esse filtro.')) + '</p>'; return; }
       var total = 0; ps.forEach(function(p){ if (p.status !== "cancelado") total += p.total_centavos; });
       ultimosPedidos = ps;
       var h = '<div class="barra-acoes" style="align-items:center"><p class="dica cresce" style="margin:0">' + (busca ? 'Busca “' + esc(busca) + '” (todas as datas): ' : '') + ps.length + ' pedido(s) · ' + reais(total) + ' (sem cancelados)' + (filtroPed.vendedor ? ' · vendedor: ' + esc(filtroPed.vendedor === "__sem" ? "sem vendedor" : nomeVend(filtroPed.vendedor)) : '') + '</p>';

@@ -338,3 +338,17 @@ module.exports['produtos: Natal separado da loja do dia a dia, no fim e recolhid
   afirmar(await page.locator('details[data-secao="dia"] .cab-setor', { hasText: nomeNatal }).count() === 0, 'categoria do Natal apareceu na loja do dia a dia');
   if (process.env.FOTO) await page.screenshot({ path: '/tmp/ds-prod-' + page.viewportSize().width + '.png', fullPage: true });
 };
+
+module.exports['pedidos: a lista abre só com os recebidos hoje'] = async ({ page, base }) => {
+  const est = await abrirPainel(page, base, 'admin');
+  await page.waitForSelector('#fRec');
+  afirmar(await page.inputValue('#fRec') === 'hoje' && await page.inputValue('#fDe') === '', 'filtro inicial devia ser Recebidos: Hoje, sem data de entrega');
+  const hoje = new Date(Date.now()).toLocaleString('sv-SE', { timeZone: 'America/Bahia' }).slice(0, 10);
+  await page.waitForFunction(() => true);
+  const temHoje = () => (est.urls || []).some(u => decodeURIComponent(u).includes('criado_em=gte.' + hoje + 'T00:00:00-03:00'));
+  afirmar(temHoje(), 'a consulta não filtrou pelos recebidos hoje: ' + (est.urls || []).slice(-2).join(' | '));
+  const n = (est.urls || []).length;
+  await page.fill('#fDe', '2026-12-24'); await page.dispatchEvent('#fDe', 'change');
+  await page.waitForFunction(k => true, n);
+  afirmar(await page.inputValue('#fRec') === '', 'escolher a data de entrega devia liberar "Qualquer dia" em Recebidos');
+};

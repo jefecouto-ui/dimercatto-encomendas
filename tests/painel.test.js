@@ -356,9 +356,9 @@ module.exports['pedidos: a lista abre só com os recebidos hoje'] = async ({ pag
 module.exports['produtos: busca dentro de cada categoria (nome ou código)'] = async ({ page, base }) => {
   await abrirPainel(page, base, 'admin');
   await page.locator('[data-aba="produtos"]').click();
-  const inp = page.locator('[data-buscacat]').first();
-  await inp.waitFor({ timeout: 8000 });
-  const kc = await inp.getAttribute('data-buscacat');
+  await page.waitForSelector('tr[data-bcat]', { timeout: 8000 });
+  const kc = await page.locator('tr[data-bcat]', { hasText: 'Empada' }).first().getAttribute('data-bcat');
+  const inp = page.locator('[data-buscacat="' + kc + '"]');
   const linhas = page.locator('tr[data-bcat="' + kc + '"]');
   const total = await linhas.count();
   const cod = (await linhas.first().locator('td').nth(1).innerText()).trim();

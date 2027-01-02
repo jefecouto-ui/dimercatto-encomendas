@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 290" stroke="#f1bc83" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<g id="folha">
+<path d="M0 0Q3-35 37-41T73-52Q68-32 48-18T0 0M0 0Q21-24 44-31Q62-39 73-52"/>
+<path d="M5-5Q10-24 19-30M8-9Q13-25 26-34M14-12Q18-26 31-35M21-19Q27-29 35-36M29-23Q34-30 44-37M35-27L51-39M10-9L27-11M16-14L34-15M23-18L39-19M30-23L46-23M38-28L51-28M44-31L57-33"/>
+</g>
+<g id="fruto">
+<path d="M0 0C-25-16-56 17-39 47S7 74 27 56S51-11 0 0ZM-6 6Q-25 15-22 40M4 6Q36 23 11 58M8 5Q39 12 31 43"/>
+<path d="M-24 1Q-14-2-5 3L-16 15L-1 7Q8 15 8 21L6 6L24 10L9 2L18-7L3 0L-1-12L-3 1Z"/>
+<path d="M-39 18q-8 28 17 39m-14-42q-11 35 27 46m-32-28q5 14 14 18m-5-40q-16 35 27 48m-26-41q-10 28 19 37m-5-20q2 23 23 23m-20-15q6 11 22 12m4-40q14 11 0 32m15-32q8 14-2 32m5-30q6 16-3 25"/>
+</g>
+</defs>
+<path d="M231 293Q160 214 155 111Q123 37 86 29M224 282Q145 208 78 204Q20 192 14 144M154 117L144 80Q153 47 171 13M174 214Q146 166 113 139L81 124M147 88Q115 54 62 73"/>
+<use href="#folha" transform="translate(159 148) rotate(-20) scale(1.15)"/>
+<use href="#folha" transform="translate(176 214) rotate(-5) scale(1.35)"/>
+<use href="#folha" transform="translate(185 238) rotate(-16) scale(-.95 .95)"/>
+<use href="#folha" transform="translate(146 82) rotate(-5) scale(1.1)"/>
+<use href="#folha" transform="translate(131 63) rotate(16) scale(-1.1 1.1)"/>
+<use href="#folha" transform="translate(137 218) rotate(-44) scale(-1.3 1.3)"/>
+<use href="#folha" transform="translate(92 207) rotate(-29) scale(-1.2 1.2)"/>
+<use href="#fruto" transform="translate(55 81) rotate(32) scale(.79)"/>
+<use href="#fruto" transform="translate(105 73) rotate(-10) scale(.82)"/>
+<use href="#fruto" transform="translate(83 127) rotate(6) scale(1.04)"/>
+<path d="M172 204Q137 115 163 82M217 271Q130 210 95 210M107 64Q68 55 39 73M108 108L80 130M57 64L53 82"/>
+</svg>

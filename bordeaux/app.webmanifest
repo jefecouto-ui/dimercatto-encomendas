@@ -1,0 +1,28 @@
+{
+  "id": "./",
+  "name": "Di Mercatto • Bordeaux",
+  "short_name": "Di Mercatto",
+  "description": "Veja o cardápio da Di Mercatto na Graça, escolha seus favoritos e monte sua encomenda.",
+  "categories": [
+    "food",
+    "shopping"
+  ],
+  "display": "standalone",
+  "scope": "./",
+  "start_url": "./",
+  "lang": "pt-BR",
+  "theme_color": "#7a2036",
+  "background_color": "#fffbf5",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
